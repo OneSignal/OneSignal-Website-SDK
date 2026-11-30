@@ -93,7 +93,7 @@ export function getMergedConfig(
       serverConfig.features.session_threshold ?? SERVER_CONFIG_DEFAULTS_SESSION.reportingThreshold,
     enableSessionDuration:
       serverConfig.features.web_on_focus_enabled ?? SERVER_CONFIG_DEFAULTS_SESSION.enableOnFocus,
-    // Forced to 180 s for heartbeat testing, as if the params sent it.
-    heartbeatInterval: toHeartbeatInterval(180),
+    // Forced to 20 s for heartbeat testing, as if the params sent it.
+    heartbeatInterval: toHeartbeatInterval(20),
   };
 }
