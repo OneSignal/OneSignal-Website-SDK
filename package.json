@@ -91,11 +91,5 @@
       "gzip": true
     }
   ],
-  "devEngines": {
-    "packageManager": {
-      "name": "bun",
-      "version": "1.4.3",
-      "onFail": "download"
-    }
-  }
+  "packageManager": "bun@1.4.5"
 }
