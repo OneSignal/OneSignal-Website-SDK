@@ -600,6 +600,19 @@ describe('OperationRepo', () => {
       expectCreateFor(queued()[0], subscriptionId);
     });
 
+    test('start: IV active: enqueues a create for the current user when the anonymous create of an earlier user is purged', async () => {
+      setJwtRequirement(JwtRequirement._Required);
+      const subscriptionId = IDManager._createLocalId();
+      setCurrentUser(ONESIGNAL_ID, EXTERNAL_ID);
+      addEmailModel(subscriptionId);
+      seedSaved(emailCreate('earlier-onesignal-id', subscriptionId));
+
+      await opRepo._start();
+
+      expect(queued()).toHaveLength(1);
+      expectCreateFor(queued()[0], subscriptionId);
+    });
+
     test('start: the create for the current user has the push keys of the model', async () => {
       const subscriptionId = IDManager._createLocalId();
       setCurrentUser(ONESIGNAL_ID, EXTERNAL_ID);
@@ -854,6 +867,31 @@ describe('OperationRepo', () => {
       setCurrentUser(ONESIGNAL_ID, EXTERNAL_ID);
       addEmailModel(subscriptionId);
       opRepo._enqueue(emailCreate(ONESIGNAL_ID, subscriptionId, EXTERNAL_ID));
+
+      await executeOps(opRepo);
+
+      expect(queued()).toEqual([]);
+    });
+
+    test('a create of an earlier user that the server rejects is not enqueued for the current user', async () => {
+      vi.spyOn(Log, '_error').mockImplementation(() => undefined);
+      opRepo = new OperationRepo(
+        [
+          {
+            _operations: ['create-subscription'],
+            _execute: () => Promise.resolve({ _result: ExecutionResult._FailNoretry }),
+          },
+        ],
+        mockOperationModelStore,
+        new NewRecordsState(),
+        jwtTokenStore,
+        identityModelStore,
+        subscriptionModelStore,
+      );
+      const subscriptionId = IDManager._createLocalId();
+      setCurrentUser(ONESIGNAL_ID, EXTERNAL_ID);
+      addEmailModel(subscriptionId);
+      opRepo._enqueue(emailCreate('earlier-onesignal-id', subscriptionId, 'earlier-user'));
 
       await executeOps(opRepo);
 

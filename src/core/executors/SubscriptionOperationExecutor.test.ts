@@ -439,6 +439,8 @@ describe('SubscriptionOperationExecutor', () => {
         token: 'test-token',
         enabled: true,
         notification_types: NotificationType._Subscribed,
+        web_auth: 'some-web-auth',
+        web_p256: 'some-web-p256',
       });
 
       // Retryable error
@@ -460,6 +462,8 @@ describe('SubscriptionOperationExecutor', () => {
         subscriptionId: SUB_ID,
         token: 'test-token',
         type: SubscriptionType._ChromePush,
+        web_auth: 'some-web-auth',
+        web_p256: 'some-web-p256',
       });
       subOp._modelId = res2._operations![0]._modelId;
       expect(res2).toMatchObject({

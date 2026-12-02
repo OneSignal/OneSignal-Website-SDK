@@ -249,6 +249,8 @@ export class SubscriptionOperationExecutor implements IOperationExecutor {
               subscriptionId: lastOp._subscriptionId,
               token: lastOp.token,
               type: lastOp.type,
+              web_auth: lastOp.web_auth,
+              web_p256: lastOp.web_p256,
             }),
           ],
         };

@@ -110,12 +110,11 @@ export class OperationRepo implements IOperationRepo, IStartableService {
     ]);
     // The page fetches the config before the repo starts, so the requirement is
     // already hydrated here. This is the web equivalent of Android's hydrate hook.
-    let removedWithNoJwt: Operation[] = [];
+    const removed: Operation[] = [];
     if (isIvBehaviorActive()) {
-      this._purgeAnonymousOperations();
-      removedWithNoJwt = this._removeOpsWithNoJwt();
+      removed.push(...this._purgeAnonymousOperations(), ...this._removeOpsWithNoJwt());
     }
-    this._removeUntranslatableOps(true, removedWithNoJwt);
+    this._removeUntranslatableOps(true, removed);
     this._processQueueForever();
   }
 
@@ -229,9 +228,9 @@ export class OperationRepo implements IOperationRepo, IStartableService {
    * JWT stays; the gate lets it through, unless its user has a local id that no
    * login will translate. Models are untouched; only operations go.
    * Surviving LoginUserOperations lose existingOnesignalId because the anonymous
-   * login that would have resolved a local id is gone.
+   * login that would have resolved a local id is gone. Returns the removed operations.
    */
-  private _purgeAnonymousOperations(): void {
+  private _purgeAnonymousOperations(): Operation[] {
     const total = this._queue.length;
     const isPurged = (op: Operation) =>
       !op._externalId && (op._requiresJwt || IDManager._isLocalId(op._onesignalId));
@@ -251,6 +250,7 @@ export class OperationRepo implements IOperationRepo, IStartableService {
     }
 
     Log._debug(`OpRepo: purged ${removed.length}/${total} anonymous ops`);
+    return removed.map((item) => item.operation);
   }
 
   /**
@@ -609,7 +609,9 @@ export class OperationRepo implements IOperationRepo, IStartableService {
     });
     ops.forEach((op) => op.resolver?.(false, result));
     const removed = this._removeOpsOfRejectedLogins(operations);
-    this._removeUntranslatableOps(false, [...operations, ...removed]);
+    // Without a login first, the server rejected the subscription data itself, so a new create fails the same way.
+    if (operations[0] instanceof LoginUserOperation) removed.push(...operations);
+    this._removeUntranslatableOps(false, removed);
   }
 
   /**
