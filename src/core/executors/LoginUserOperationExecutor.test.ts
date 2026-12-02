@@ -797,6 +797,40 @@ describe('LoginUserOperationExecutor', () => {
       );
     });
 
+    // If the subscription was deleted on the backend, the backend creates it from
+    // this body, so it needs the type and token, not only the ID.
+    test('sends the type and token when transferring with a backend ID', async () => {
+      setCreateUserResponse({
+        onesignalId: ONESIGNAL_ID,
+      });
+      const executor = getExecutor();
+
+      subscriptionModelStore._replaceAll([], ModelChangeTags._NoPropogate);
+      const subscriptionModel = new SubscriptionModel();
+      subscriptionModel._mergeData({
+        id: SUB_ID,
+        token: PUSH_TOKEN,
+        type: SubscriptionType._ChromePush,
+      });
+      subscriptionModelStore._add(subscriptionModel, ModelChangeTags._NoPropogate);
+
+      const loginOp = new LoginUserOperation({ appId: APP_ID, onesignalId: ONESIGNAL_ID });
+      loginOp._setProperty('externalId', EXTERNAL_ID);
+      const transferSubOp = new TransferSubscriptionOperation({
+        appId: APP_ID,
+        onesignalId: ONESIGNAL_ID,
+        subscriptionId: SUB_ID,
+      });
+
+      await executor._execute([loginOp, transferSubOp]);
+
+      expect(createUserFn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          subscriptions: [{ id: SUB_ID, token: PUSH_TOKEN, type: SubscriptionType._ChromePush }],
+        }),
+      );
+    });
+
     test('drops an anonymous create user instead of an empty payload', async () => {
       createUserFn.mockClear();
       const executor = getExecutor();

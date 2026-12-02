@@ -537,6 +537,8 @@ describe('OneSignal - No Consent Required', () => {
             subscriptions: [
               {
                 id: SUB_ID,
+                token: 'abc123',
+                type: 'ChromePush',
               },
             ],
           });
@@ -585,6 +587,8 @@ describe('OneSignal - No Consent Required', () => {
             subscriptions: [
               {
                 id: SUB_ID,
+                token: 'abc123',
+                type: 'ChromePush',
               },
             ],
           });
@@ -916,6 +920,8 @@ describe('OneSignal - No Consent Required', () => {
             subscriptions: [
               {
                 id: SUB_ID,
+                token: PUSH_TOKEN,
+                type: 'ChromePush',
               },
             ],
           });

@@ -364,9 +364,11 @@ export class LoginUserOperationExecutor implements IOperationExecutor {
           };
         }
 
+        const model = this._subscriptionsModelStore._getBySubscriptionId(subscriptionId);
         return {
           ...currentSubs,
           [subscriptionId]: {
+            ...(model && { type: model.type, token: model.token }),
             ...currentSubs[subscriptionId],
             id: subscriptionId,
           },
