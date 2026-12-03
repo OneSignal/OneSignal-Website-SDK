@@ -70,7 +70,7 @@ import {
   SubscriptionManagerPage,
   updatePushSubscriptionModelWithRawSubscription,
 } from 'src/shared/managers/subscription/page';
-import { SubscriptionType } from 'src/shared/subscriptions/constants';
+import { NotificationType, SubscriptionType } from 'src/shared/subscriptions/constants';
 import { beforeEach, describe, expect, test, vi } from 'vite-plus/test';
 
 mockPageStylesCss();
@@ -536,7 +536,12 @@ describe('OneSignal - No Consent Required', () => {
             ...BASE_IDENTITY,
             subscriptions: [
               {
+                device_model: '',
+                device_os: DEVICE_OS,
+                enabled: true,
                 id: SUB_ID,
+                notification_types: NotificationType._Subscribed,
+                sdk: __VERSION__,
                 token: 'abc123',
                 type: 'ChromePush',
               },
@@ -586,7 +591,12 @@ describe('OneSignal - No Consent Required', () => {
             ...BASE_IDENTITY,
             subscriptions: [
               {
+                device_model: '',
+                device_os: DEVICE_OS,
+                enabled: true,
                 id: SUB_ID,
+                notification_types: NotificationType._Subscribed,
+                sdk: __VERSION__,
                 token: 'abc123',
                 type: 'ChromePush',
               },
@@ -919,7 +929,12 @@ describe('OneSignal - No Consent Required', () => {
             ...BASE_IDENTITY,
             subscriptions: [
               {
+                device_model: '',
+                device_os: DEVICE_OS,
+                enabled: true,
                 id: SUB_ID,
+                notification_types: NotificationType._Subscribed,
+                sdk: __VERSION__,
                 token: PUSH_TOKEN,
                 type: 'ChromePush',
               },

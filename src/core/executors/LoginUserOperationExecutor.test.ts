@@ -798,8 +798,8 @@ describe('LoginUserOperationExecutor', () => {
     });
 
     // If the subscription was deleted on the backend, the backend creates it from
-    // this body, so it needs the type and token, not only the ID.
-    test('sends the type and token when transferring with a backend ID', async () => {
+    // this body, so it needs the same fields as a new subscription, not only the ID.
+    test('sends the subscription data from the model when transferring with a backend ID', async () => {
       setCreateUserResponse({
         onesignalId: ONESIGNAL_ID,
       });
@@ -809,8 +809,12 @@ describe('LoginUserOperationExecutor', () => {
       const subscriptionModel = new SubscriptionModel();
       subscriptionModel._mergeData({
         id: SUB_ID,
+        enabled: true,
+        notification_types: NotificationType._Subscribed,
         token: PUSH_TOKEN,
         type: SubscriptionType._ChromePush,
+        web_auth: 'some-web-auth',
+        web_p256: 'some-web-p256',
       });
       subscriptionModelStore._add(subscriptionModel, ModelChangeTags._NoPropogate);
 
@@ -826,9 +830,60 @@ describe('LoginUserOperationExecutor', () => {
 
       expect(createUserFn).toHaveBeenCalledWith(
         expect.objectContaining({
-          subscriptions: [{ id: SUB_ID, token: PUSH_TOKEN, type: SubscriptionType._ChromePush }],
+          subscriptions: [
+            {
+              enabled: true,
+              device_model: '',
+              device_os: DEVICE_OS,
+              id: SUB_ID,
+              notification_types: NotificationType._Subscribed,
+              sdk: __VERSION__,
+              token: PUSH_TOKEN,
+              type: SubscriptionType._ChromePush,
+              web_auth: 'some-web-auth',
+              web_p256: 'some-web-p256',
+            },
+          ],
         }),
       );
+    });
+
+    // The deleted subscription case: the backend cannot find the ID, creates a
+    // new subscription from the body and returns it with a new ID. The token is
+    // the only link between the two.
+    test('moves to the new ID when the backend replaces a transferred subscription', async () => {
+      updateIdentityModel('onesignal_id', ONESIGNAL_ID);
+
+      subscriptionModelStore._replaceAll([], ModelChangeTags._NoPropogate);
+      const subscriptionModel = new SubscriptionModel();
+      subscriptionModel._mergeData({
+        id: SUB_ID,
+        token: PUSH_TOKEN,
+        type: SubscriptionType._ChromePush,
+      });
+      subscriptionModelStore._add(subscriptionModel, ModelChangeTags._NoPropogate);
+
+      setCreateUserResponse({
+        onesignalId: ONESIGNAL_ID_2,
+        subscriptions: [{ id: SUB_ID_2, type: SubscriptionType._ChromePush, token: PUSH_TOKEN }],
+      });
+
+      const loginOp = new LoginUserOperation({ appId: APP_ID, onesignalId: ONESIGNAL_ID });
+      loginOp._setProperty('externalId', EXTERNAL_ID);
+      const transferSubOp = new TransferSubscriptionOperation({
+        appId: APP_ID,
+        onesignalId: ONESIGNAL_ID,
+        subscriptionId: SUB_ID,
+      });
+
+      const res = await getExecutor()._execute([loginOp, transferSubOp]);
+
+      expect(subscriptionModel._getProperty('id')).toBe(SUB_ID_2);
+      expect(subscriptionModelStore._getBySubscriptionId(SUB_ID)).toBeUndefined();
+      expect(res._idTranslations).toEqual({
+        [ONESIGNAL_ID]: ONESIGNAL_ID_2,
+        [SUB_ID]: SUB_ID_2,
+      });
     });
 
     test('drops an anonymous create user instead of an empty payload', async () => {

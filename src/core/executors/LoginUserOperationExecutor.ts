@@ -304,17 +304,7 @@ export class LoginUserOperationExecutor implements IOperationExecutor {
         const subscriptionId = operation._subscriptionId;
         return {
           ...currentSubs,
-          [subscriptionId]: {
-            enabled: operation.enabled,
-            device_model: operation.device_model,
-            device_os: operation.device_os,
-            notification_types: operation.notification_types,
-            sdk: operation.sdk,
-            token: operation.token,
-            type: operation.type,
-            web_auth: operation.web_auth,
-            web_p256: operation.web_p256,
-          },
+          [subscriptionId]: toSubscription(operation, operation.notification_types),
         };
       }
 
@@ -340,37 +330,20 @@ export class LoginUserOperationExecutor implements IOperationExecutor {
 
         // A local ID means the subscription does not exist on the backend yet,
         // so there is nothing to transfer and the backend rejects local IDs as
-        // invalid UUIDs. Send the subscription data from its model instead so
-        // the backend creates it. A grouped create operation already has it.
-        if (IDManager._isLocalId(subscriptionId)) {
-          if (currentSubs[subscriptionId]) return currentSubs;
-
-          const model = this._subscriptionsModelStore._getBySubscriptionId(subscriptionId);
-          if (!model?.token) return currentSubs;
-
-          return {
-            ...currentSubs,
-            [subscriptionId]: {
-              enabled: model.enabled,
-              device_model: model.device_model,
-              device_os: model.device_os,
-              notification_types: model._notification_types,
-              sdk: model.sdk,
-              token: model.token,
-              type: model.type,
-              web_auth: model.web_auth,
-              web_p256: model.web_p256,
-            },
-          };
-        }
-
+        // invalid UUIDs. Send the subscription data from its model without the
+        // ID so the backend creates it. A grouped create operation already has it.
+        const isLocal = IDManager._isLocalId(subscriptionId);
         const model = this._subscriptionsModelStore._getBySubscriptionId(subscriptionId);
+        if (isLocal && (currentSubs[subscriptionId] || !model?.token)) return currentSubs;
+
+        // If the backend no longer has a subscription with a backend ID, it
+        // creates a new one from this body, so send the model data with the ID.
         return {
           ...currentSubs,
           [subscriptionId]: {
-            ...(model && { type: model.type, token: model.token }),
+            ...(model && toSubscription(model, model._notification_types)),
             ...currentSubs[subscriptionId],
-            id: subscriptionId,
+            ...(!isLocal && { id: subscriptionId }),
           },
         };
       }
@@ -388,6 +361,23 @@ export class LoginUserOperationExecutor implements IOperationExecutor {
 }
 
 const getTimeZoneId = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+// A subscription model and a create subscription operation hold the same data,
+// but name the notification types differently.
+const toSubscription = (
+  source: Omit<ICreateUserSubscription, 'notification_types'>,
+  notification_types: ICreateUserSubscription['notification_types'],
+): ICreateUserSubscription => ({
+  enabled: source.enabled,
+  device_model: source.device_model,
+  device_os: source.device_os,
+  notification_types,
+  sdk: source.sdk,
+  token: source.token,
+  type: source.type,
+  web_auth: source.web_auth,
+  web_p256: source.web_p256,
+});
 
 /**
  * The create user response does not list subscriptions in the request order,
