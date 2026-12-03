@@ -70,7 +70,7 @@ import {
   SubscriptionManagerPage,
   updatePushSubscriptionModelWithRawSubscription,
 } from 'src/shared/managers/subscription/page';
-import { NotificationType, SubscriptionType } from 'src/shared/subscriptions/constants';
+import { SubscriptionType } from 'src/shared/subscriptions/constants';
 import { beforeEach, describe, expect, test, vi } from 'vite-plus/test';
 
 mockPageStylesCss();
@@ -534,18 +534,7 @@ describe('OneSignal - No Consent Required', () => {
               external_id: newExternalId,
             },
             ...BASE_IDENTITY,
-            subscriptions: [
-              {
-                device_model: '',
-                device_os: DEVICE_OS,
-                enabled: true,
-                id: SUB_ID,
-                notification_types: NotificationType._Subscribed,
-                sdk: __VERSION__,
-                token: 'abc123',
-                type: 'ChromePush',
-              },
-            ],
+            subscriptions: [{ ...BASE_SUB, id: SUB_ID, token: 'abc123', type: 'ChromePush' }],
           });
 
           await vi.waitUntil(() => getUserFn.mock.calls.length === 1, {
@@ -582,25 +571,14 @@ describe('OneSignal - No Consent Required', () => {
             ],
           });
 
-          // calls create user with empty subscriptions
+          // calls create user with the current push subscription
           await OneSignal.login(externalId);
           expect(createUserFn).toHaveBeenCalledWith({
             identity: {
               external_id: externalId,
             },
             ...BASE_IDENTITY,
-            subscriptions: [
-              {
-                device_model: '',
-                device_os: DEVICE_OS,
-                enabled: true,
-                id: SUB_ID,
-                notification_types: NotificationType._Subscribed,
-                sdk: __VERSION__,
-                token: 'abc123',
-                type: 'ChromePush',
-              },
-            ],
+            subscriptions: [{ ...BASE_SUB, id: SUB_ID, token: 'abc123', type: 'ChromePush' }],
           });
 
           // calls refresh user
@@ -927,18 +905,7 @@ describe('OneSignal - No Consent Required', () => {
               external_id: externalId,
             },
             ...BASE_IDENTITY,
-            subscriptions: [
-              {
-                device_model: '',
-                device_os: DEVICE_OS,
-                enabled: true,
-                id: SUB_ID,
-                notification_types: NotificationType._Subscribed,
-                sdk: __VERSION__,
-                token: PUSH_TOKEN,
-                type: 'ChromePush',
-              },
-            ],
+            subscriptions: [{ ...BASE_SUB, id: SUB_ID, token: PUSH_TOKEN, type: 'ChromePush' }],
           });
         });
 

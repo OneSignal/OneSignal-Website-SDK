@@ -1,6 +1,7 @@
 import {
   APP_ID,
   BASE_IDENTITY,
+  BASE_SUB,
   DEVICE_OS,
   EXTERNAL_ID,
   ONESIGNAL_ID,
@@ -11,6 +12,7 @@ import {
   SUB_ID_2,
 } from '__test__/constants';
 import { TestEnvironment } from '__test__/support/environment/TestEnvironment';
+import { createPushSub } from '__test__/support/environment/TestEnvironmentHelpers';
 import { SomeOperation } from '__test__/support/helpers/executors';
 import {
   addAliasFn,
@@ -805,18 +807,17 @@ describe('LoginUserOperationExecutor', () => {
       });
       const executor = getExecutor();
 
-      subscriptionModelStore._replaceAll([], ModelChangeTags._NoPropogate);
-      const subscriptionModel = new SubscriptionModel();
-      subscriptionModel._mergeData({
+      const subscription = {
+        ...BASE_SUB,
         id: SUB_ID,
-        enabled: true,
-        notification_types: NotificationType._Subscribed,
         token: PUSH_TOKEN,
         type: SubscriptionType._ChromePush,
         web_auth: 'some-web-auth',
         web_p256: 'some-web-p256',
-      });
-      subscriptionModelStore._add(subscriptionModel, ModelChangeTags._NoPropogate);
+      };
+      const subscriptionModel = new SubscriptionModel();
+      subscriptionModel._mergeData(subscription);
+      subscriptionModelStore._replaceAll([subscriptionModel], ModelChangeTags._NoPropogate);
 
       const loginOp = new LoginUserOperation({ appId: APP_ID, onesignalId: ONESIGNAL_ID });
       loginOp._setProperty('externalId', EXTERNAL_ID);
@@ -829,22 +830,7 @@ describe('LoginUserOperationExecutor', () => {
       await executor._execute([loginOp, transferSubOp]);
 
       expect(createUserFn).toHaveBeenCalledWith(
-        expect.objectContaining({
-          subscriptions: [
-            {
-              enabled: true,
-              device_model: '',
-              device_os: DEVICE_OS,
-              id: SUB_ID,
-              notification_types: NotificationType._Subscribed,
-              sdk: __VERSION__,
-              token: PUSH_TOKEN,
-              type: SubscriptionType._ChromePush,
-              web_auth: 'some-web-auth',
-              web_p256: 'some-web-p256',
-            },
-          ],
-        }),
+        expect.objectContaining({ subscriptions: [subscription] }),
       );
     });
 
@@ -854,14 +840,8 @@ describe('LoginUserOperationExecutor', () => {
     test('moves to the new ID when the backend replaces a transferred subscription', async () => {
       updateIdentityModel('onesignal_id', ONESIGNAL_ID);
 
-      subscriptionModelStore._replaceAll([], ModelChangeTags._NoPropogate);
-      const subscriptionModel = new SubscriptionModel();
-      subscriptionModel._mergeData({
-        id: SUB_ID,
-        token: PUSH_TOKEN,
-        type: SubscriptionType._ChromePush,
-      });
-      subscriptionModelStore._add(subscriptionModel, ModelChangeTags._NoPropogate);
+      const subscriptionModel = createPushSub({ id: SUB_ID, token: PUSH_TOKEN });
+      subscriptionModelStore._replaceAll([subscriptionModel], ModelChangeTags._NoPropogate);
 
       setCreateUserResponse({
         onesignalId: ONESIGNAL_ID_2,

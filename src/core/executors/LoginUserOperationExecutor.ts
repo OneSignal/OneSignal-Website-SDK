@@ -330,20 +330,29 @@ export class LoginUserOperationExecutor implements IOperationExecutor {
 
         // A local ID means the subscription does not exist on the backend yet,
         // so there is nothing to transfer and the backend rejects local IDs as
-        // invalid UUIDs. Send the subscription data from its model without the
-        // ID so the backend creates it. A grouped create operation already has it.
-        const isLocal = IDManager._isLocalId(subscriptionId);
-        const model = this._subscriptionsModelStore._getBySubscriptionId(subscriptionId);
-        if (isLocal && (currentSubs[subscriptionId] || !model?.token)) return currentSubs;
+        // invalid UUIDs. Send the subscription data from its model instead so
+        // the backend creates it. A grouped create operation already has it.
+        if (IDManager._isLocalId(subscriptionId)) {
+          if (currentSubs[subscriptionId]) return currentSubs;
 
-        // If the backend no longer has a subscription with a backend ID, it
-        // creates a new one from this body, so send the model data with the ID.
+          const model = this._subscriptionsModelStore._getBySubscriptionId(subscriptionId);
+          if (!model?.token) return currentSubs;
+
+          return {
+            ...currentSubs,
+            [subscriptionId]: toSubscription(model, model._notification_types),
+          };
+        }
+
+        // If the backend no longer has this subscription, it creates a new one
+        // from this body, so send the subscription data from its model with the ID.
+        const model = this._subscriptionsModelStore._getBySubscriptionId(subscriptionId);
         return {
           ...currentSubs,
           [subscriptionId]: {
             ...(model && toSubscription(model, model._notification_types)),
             ...currentSubs[subscriptionId],
-            ...(!isLocal && { id: subscriptionId }),
+            id: subscriptionId,
           },
         };
       }
