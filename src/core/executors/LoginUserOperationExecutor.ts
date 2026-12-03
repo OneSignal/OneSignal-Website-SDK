@@ -14,6 +14,7 @@ import { IdentityConstants, OPERATION_NAME } from '../constants';
 import { isIvBehaviorActive } from '../identityVerification';
 import { type JwtTokenStore } from '../JwtTokenStore';
 import { type IPropertiesModelKeys } from '../models/PropertiesModel';
+import { type SubscriptionModel } from '../models/SubscriptionModel';
 import { type IdentityModelStore } from '../modelStores/IdentityModelStore';
 import { PropertiesModelStore } from '../modelStores/PropertiesModelStore';
 import { type SubscriptionModelStore } from '../modelStores/SubscriptionModelStore';
@@ -304,7 +305,7 @@ export class LoginUserOperationExecutor implements IOperationExecutor {
         const subscriptionId = operation._subscriptionId;
         return {
           ...currentSubs,
-          [subscriptionId]: toSubscription(operation, operation.notification_types),
+          [subscriptionId]: toSubscription(operation),
         };
       }
 
@@ -340,7 +341,7 @@ export class LoginUserOperationExecutor implements IOperationExecutor {
 
           return {
             ...currentSubs,
-            [subscriptionId]: toSubscription(model, model._notification_types),
+            [subscriptionId]: toSubscription(model),
           };
         }
 
@@ -350,7 +351,7 @@ export class LoginUserOperationExecutor implements IOperationExecutor {
         return {
           ...currentSubs,
           [subscriptionId]: {
-            ...(model && toSubscription(model, model._notification_types)),
+            ...(model && toSubscription(model)),
             ...currentSubs[subscriptionId],
             id: subscriptionId,
           },
@@ -372,15 +373,14 @@ export class LoginUserOperationExecutor implements IOperationExecutor {
 const getTimeZoneId = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
 // A subscription model and a create subscription operation hold the same data,
-// but name the notification types differently.
+// but the model names the notification types _notification_types.
 const toSubscription = (
-  source: Omit<ICreateUserSubscription, 'notification_types'>,
-  notification_types: ICreateUserSubscription['notification_types'],
+  source: ICreateUserSubscription & Pick<Partial<SubscriptionModel>, '_notification_types'>,
 ): ICreateUserSubscription => ({
   enabled: source.enabled,
   device_model: source.device_model,
   device_os: source.device_os,
-  notification_types,
+  notification_types: source.notification_types ?? source._notification_types,
   sdk: source.sdk,
   token: source.token,
   type: source.type,
