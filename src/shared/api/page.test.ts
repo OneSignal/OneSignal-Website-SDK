@@ -12,10 +12,14 @@ describe('downloadServerAppConfig', () => {
       success: true,
       app_id: APP_ID,
     });
-    expect(fetchSpy).toHaveBeenCalledWith(
-      expect.stringContaining(`sync/${APP_ID}/web`),
-      expect.objectContaining({ method: 'GET' }),
-    );
+    expect(fetchSpy).toHaveBeenCalledWith(expect.stringContaining(`sync/${APP_ID}/web`));
+  });
+
+  test('sends no custom headers, so the browser skips the CORS preflight', async () => {
+    const fetchSpy = nock({ success: true, app_id: APP_ID });
+
+    await downloadServerAppConfig(APP_ID);
+    expect(fetchSpy.mock.calls[0]).toHaveLength(1);
   });
 
   test('rejects with the response body when success is false', async () => {
