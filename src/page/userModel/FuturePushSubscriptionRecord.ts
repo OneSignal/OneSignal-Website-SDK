@@ -1,6 +1,6 @@
 import { getDeviceModel, getDeviceOS, getSubscriptionType } from 'src/shared/environment/detect';
 import { RawPushSubscription } from 'src/shared/models/RawPushSubscription';
-import { NotificationType } from 'src/shared/subscriptions/constants';
+import { NotificationType, SubscriptionType } from 'src/shared/subscriptions/constants';
 import type { NotificationTypeValue, SubscriptionTypeValue } from 'src/shared/subscriptions/types';
 import { VERSION } from 'src/shared/utils/env';
 
@@ -19,7 +19,10 @@ export default class FuturePushSubscriptionRecord implements Serializable {
 
   constructor(rawPushSubscription: RawPushSubscription) {
     this.token = this._getToken(rawPushSubscription);
-    this.type = getSubscriptionType();
+    this.type =
+      !rawPushSubscription.w3cEndpoint && rawPushSubscription.safariDeviceToken
+        ? SubscriptionType._SafariLegacyPush
+        : getSubscriptionType();
     this.enabled = true;
     this.notificationTypes = NotificationType._Subscribed;
     this.sdk = VERSION;
