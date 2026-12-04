@@ -47,6 +47,25 @@ export const useSafariLegacyPush = (): boolean => {
   return permission === 'granted' && deviceToken != null;
 };
 
+/**
+ * Returns the token of the stored legacy Safari subscription when the browser has no
+ * `window.safari.pushNotification` API to report the legacy grant.
+ *
+ * A VAPID subscribe for a user with a legacy grant stops the notifications of that user,
+ * because of a Safari bug. Without the legacy API, the stored subscription is the only
+ * record of the grant.
+ */
+export const getStoredSafariLegacyToken = async (): Promise<string | undefined> => {
+  if (!isBrowser() || window.safari?.pushNotification != undefined) return undefined;
+  if (getBrowserName() !== Browser._Safari || Notification.permission !== 'granted') {
+    return undefined;
+  }
+
+  const pushModel = await OneSignal._coreDirector._getPushSubscriptionModelByLastKnownToken();
+  if (pushModel?.type !== SubscriptionType._SafariLegacyPush) return undefined;
+  return pushModel.token || undefined;
+};
+
 export const supportsVapidPush =
   typeof PushSubscriptionOptions !== 'undefined' &&
   // eslint-disable-next-line no-prototype-builtins
