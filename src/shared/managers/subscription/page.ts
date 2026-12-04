@@ -8,7 +8,11 @@ import LoginManager from 'src/page/managers/LoginManager';
 import FuturePushSubscriptionRecord from 'src/page/userModel/FuturePushSubscriptionRecord';
 import type { ContextInterface } from 'src/shared/context/types';
 import { getSubscription } from 'src/shared/database/subscription';
-import { getOneSignalApiUrl, useSafariLegacyPush } from 'src/shared/environment/detect';
+import {
+  getOneSignalApiUrl,
+  getStoredSafariLegacyToken,
+  useSafariLegacyPush,
+} from 'src/shared/environment/detect';
 import {
   MissingSafariWebIdError,
   OperationFailedError,
@@ -285,7 +289,12 @@ export class SubscriptionManagerPage extends SubscriptionManagerBase<ContextInte
     if ((await OneSignal._context._permissionManager._getPermissionStatus()) === 'denied')
       throw PermissionBlockedError;
 
-    if (useSafariLegacyPush()) {
+    const storedLegacyToken = await getStoredSafariLegacyToken();
+    if (storedLegacyToken) {
+      rawPushSubscription = new RawPushSubscription();
+      rawPushSubscription._setFromSafariSubscription(storedLegacyToken);
+      await updatePushSubscriptionModelWithRawSubscription(rawPushSubscription);
+    } else if (useSafariLegacyPush()) {
       rawPushSubscription = await this._subscribeSafari();
       await updatePushSubscriptionModelWithRawSubscription(rawPushSubscription);
       /* Now that permissions have been granted, install the service worker */

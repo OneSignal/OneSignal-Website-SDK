@@ -94,7 +94,7 @@ export class SubscriptionManagerBase<C extends ContextSWInterface | ContextInter
       } else {
         subscription.subscriptionToken = pushSubscription.w3cEndpoint
           ? pushSubscription.w3cEndpoint.toString()
-          : null;
+          : (pushSubscription.safariDeviceToken ?? null);
       }
     } else {
       subscription.subscriptionToken = null;
