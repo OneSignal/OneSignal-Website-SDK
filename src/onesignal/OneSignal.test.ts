@@ -534,11 +534,7 @@ describe('OneSignal - No Consent Required', () => {
               external_id: newExternalId,
             },
             ...BASE_IDENTITY,
-            subscriptions: [
-              {
-                id: SUB_ID,
-              },
-            ],
+            subscriptions: [{ ...BASE_SUB, id: SUB_ID, token: 'abc123', type: 'ChromePush' }],
           });
 
           await vi.waitUntil(() => getUserFn.mock.calls.length === 1, {
@@ -575,18 +571,14 @@ describe('OneSignal - No Consent Required', () => {
             ],
           });
 
-          // calls create user with empty subscriptions
+          // calls create user with the current push subscription
           await OneSignal.login(externalId);
           expect(createUserFn).toHaveBeenCalledWith({
             identity: {
               external_id: externalId,
             },
             ...BASE_IDENTITY,
-            subscriptions: [
-              {
-                id: SUB_ID,
-              },
-            ],
+            subscriptions: [{ ...BASE_SUB, id: SUB_ID, token: 'abc123', type: 'ChromePush' }],
           });
 
           // calls refresh user
@@ -913,11 +905,7 @@ describe('OneSignal - No Consent Required', () => {
               external_id: externalId,
             },
             ...BASE_IDENTITY,
-            subscriptions: [
-              {
-                id: SUB_ID,
-              },
-            ],
+            subscriptions: [{ ...BASE_SUB, id: SUB_ID, token: PUSH_TOKEN, type: 'ChromePush' }],
           });
         });
 

@@ -14,6 +14,7 @@ import { IdentityConstants, OPERATION_NAME } from '../constants';
 import { isIvBehaviorActive } from '../identityVerification';
 import { type JwtTokenStore } from '../JwtTokenStore';
 import { type IPropertiesModelKeys } from '../models/PropertiesModel';
+import { type SubscriptionModel } from '../models/SubscriptionModel';
 import { type IdentityModelStore } from '../modelStores/IdentityModelStore';
 import { PropertiesModelStore } from '../modelStores/PropertiesModelStore';
 import { type SubscriptionModelStore } from '../modelStores/SubscriptionModelStore';
@@ -304,17 +305,7 @@ export class LoginUserOperationExecutor implements IOperationExecutor {
         const subscriptionId = operation._subscriptionId;
         return {
           ...currentSubs,
-          [subscriptionId]: {
-            enabled: operation.enabled,
-            device_model: operation.device_model,
-            device_os: operation.device_os,
-            notification_types: operation.notification_types,
-            sdk: operation.sdk,
-            token: operation.token,
-            type: operation.type,
-            web_auth: operation.web_auth,
-            web_p256: operation.web_p256,
-          },
+          [subscriptionId]: toSubscription(operation),
         };
       }
 
@@ -350,23 +341,17 @@ export class LoginUserOperationExecutor implements IOperationExecutor {
 
           return {
             ...currentSubs,
-            [subscriptionId]: {
-              enabled: model.enabled,
-              device_model: model.device_model,
-              device_os: model.device_os,
-              notification_types: model._notification_types,
-              sdk: model.sdk,
-              token: model.token,
-              type: model.type,
-              web_auth: model.web_auth,
-              web_p256: model.web_p256,
-            },
+            [subscriptionId]: toSubscription(model),
           };
         }
 
+        // If the backend no longer has this subscription, it creates a new one
+        // from this body, so send the subscription data from its model with the ID.
+        const model = this._subscriptionsModelStore._getBySubscriptionId(subscriptionId);
         return {
           ...currentSubs,
           [subscriptionId]: {
+            ...(model && toSubscription(model)),
             ...currentSubs[subscriptionId],
             id: subscriptionId,
           },
@@ -386,6 +371,22 @@ export class LoginUserOperationExecutor implements IOperationExecutor {
 }
 
 const getTimeZoneId = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+// A subscription model and a create subscription operation hold the same data,
+// but the model names the notification types _notification_types.
+const toSubscription = (
+  source: ICreateUserSubscription & Pick<Partial<SubscriptionModel>, '_notification_types'>,
+): ICreateUserSubscription => ({
+  enabled: source.enabled,
+  device_model: source.device_model,
+  device_os: source.device_os,
+  notification_types: source.notification_types ?? source._notification_types,
+  sdk: source.sdk,
+  token: source.token,
+  type: source.type,
+  web_auth: source.web_auth,
+  web_p256: source.web_p256,
+});
 
 /**
  * The create user response does not list subscriptions in the request order,
