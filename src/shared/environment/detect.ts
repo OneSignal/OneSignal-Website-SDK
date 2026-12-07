@@ -1,3 +1,4 @@
+import { db, getOptionsValue } from '../database/client';
 import {
   DeliveryPlatformKind,
   type DeliveryPlatformKindValue,
@@ -47,6 +48,28 @@ export const useSafariLegacyPush = (): boolean => {
   return permission === 'granted' && deviceToken != null;
 };
 
+// The model store is in memory, so this check does not read IndexedDB.
+const hasLegacyModelWithoutLegacyApi = (): boolean =>
+  window.safari?.pushNotification == undefined &&
+  OneSignal._coreDirector._subscriptionModelStore
+    ._list()
+    .some((model) => model.type === SubscriptionType._SafariLegacyPush);
+
+/**
+ * Records that the legacy Safari grant is gone. With the permission "default", the next
+ * grant comes from a Safari prompt, and Safari then shows notifications for a VAPID token.
+ *
+ * The permission "denied" does not record this, because the user can allow the site again
+ * in the Safari settings with no prompt.
+ */
+export const forgetRemovedSafariLegacyGrant = async (
+  permission: NotificationPermission,
+): Promise<void> => {
+  if (permission === 'default' && hasLegacyModelWithoutLegacyApi()) {
+    await db.put('Options', { key: 'safariLegacyGrantRemoved', value: true });
+  }
+};
+
 /**
  * Returns the token of the stored legacy Safari subscription when the browser has no
  * `window.safari.pushNotification` API to report the legacy grant.
@@ -56,8 +79,13 @@ export const useSafariLegacyPush = (): boolean => {
  * record of the grant.
  */
 export const getStoredSafariLegacyToken = async (): Promise<string | undefined> => {
-  if (!isBrowser() || window.safari?.pushNotification != undefined) return undefined;
-  if (getBrowserName() !== Browser._Safari || Notification.permission !== 'granted') {
+  if (
+    !isBrowser() ||
+    getBrowserName() !== Browser._Safari ||
+    Notification.permission !== 'granted' ||
+    !hasLegacyModelWithoutLegacyApi() ||
+    (await getOptionsValue<boolean>('safariLegacyGrantRemoved'))
+  ) {
     return undefined;
   }
 

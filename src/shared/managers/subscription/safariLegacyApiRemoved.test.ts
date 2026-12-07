@@ -12,6 +12,7 @@ import {
   setUpdateSubscriptionResponse,
   updateSubscriptionFn,
 } from '__test__/support/helpers/requests';
+import MockNotification from '__test__/support/mocks/MockNotification';
 import {
   mockPushManager,
   mockPushSubscription,
@@ -23,6 +24,7 @@ import { db } from 'src/shared/database/client';
 import { getAppState, setAppState } from 'src/shared/database/config';
 import { getSubscription, setSubscription } from 'src/shared/database/subscription';
 import * as detect from 'src/shared/environment/detect';
+import { internalInit } from 'src/shared/helpers/init';
 import { getCurrentPushToken } from 'src/shared/helpers/main';
 import { triggerNotificationPermissionChanged } from 'src/shared/helpers/permissions';
 import { registerForPush } from 'src/shared/helpers/subscription';
@@ -102,6 +104,7 @@ describe('legacy Safari subscriber on a Safari version without window.safari', (
     delete (globalThis as any).PushSubscriptionOptions;
     mockPushManager.getSubscription.mockResolvedValue(mockPushSubscription);
     mockPushManager.subscribe.mockResolvedValue(mockPushSubscription);
+    MockNotification.permission = 'default';
     vi.restoreAllMocks();
   });
 
@@ -149,24 +152,75 @@ describe('legacy Safari subscriber on a Safari version without window.safari', (
     expect(createSubscriptionFn).not.toHaveBeenCalled();
   });
 
-  test('Notification.permission "granted": the subscription check finds no change', async () => {
+  test('Notification.permission "granted": the subscription check finds no change with no service worker', async () => {
     await loadLegacySubscriber('granted');
-    // The SDK installs its worker on page load when the permission is "granted".
-    vi.spyOn(
-      OneSignal._context._serviceWorkerManager,
-      '_getOneSignalRegistration',
-    ).mockResolvedValue(
-      (await navigator.serviceWorker.getRegistration()) as ServiceWorkerRegistration,
-    );
+    expect(
+      await OneSignal._context._serviceWorkerManager._getOneSignalRegistration(),
+    ).toBeUndefined();
     const onChange = vi.fn();
     OneSignal._emitter.on(OneSignal.EVENTS.SUBSCRIPTION_CHANGED, onChange);
 
     expect(await getCurrentPushToken()).toBe(LEGACY_DEVICE_TOKEN);
+    expect(await OneSignal._context._subscriptionManager._isPushNotificationsEnabled()).toBe(true);
     await checkAndTriggerSubscriptionChanged();
 
     expect(onChange).not.toHaveBeenCalled();
     expect((await getAppState()).lastKnownPushToken).toBe(LEGACY_DEVICE_TOKEN);
     expect(updateSubscriptionFn).not.toHaveBeenCalled();
+  });
+
+  test('permission "default", then a new grant: the SDK does a VAPID subscribe on the same subscription', async () => {
+    const pushModel = await loadLegacySubscriber('default');
+    vi.spyOn(detect, 'getSubscriptionType').mockReturnValue(SubscriptionType._SafariPush);
+    await triggerNotificationPermissionChanged();
+    await vi.waitUntil(() => lastUpdateRequest()?.enabled === false, { interval: 1 });
+
+    MockNotification.permission = 'granted';
+    expect(await getCurrentPushToken()).toBeUndefined();
+    await registerForPush();
+
+    expect(mockPushManager.subscribe).toHaveBeenCalled();
+    await vi.waitUntil(() => lastUpdateRequest()?.type === SubscriptionType._SafariPush, {
+      interval: 1,
+    });
+    expect(lastUpdateRequest()).toMatchObject({
+      type: SubscriptionType._SafariPush,
+      token: mockPushSubscription.endpoint,
+      enabled: true,
+    });
+    expect(pushModel.id).toBe(SUB_ID);
+    expect(createUserFn).not.toHaveBeenCalled();
+    expect(createSubscriptionFn).not.toHaveBeenCalled();
+  });
+
+  test('permission "denied", then "granted" with no prompt: the SDK keeps the legacy subscription', async () => {
+    const pushModel = await loadLegacySubscriber('denied');
+    vi.spyOn(detect, 'getSubscriptionType').mockReturnValue(SubscriptionType._SafariPush);
+    await triggerNotificationPermissionChanged();
+    await vi.waitUntil(() => lastUpdateRequest()?.enabled === false, { interval: 1 });
+
+    MockNotification.permission = 'granted';
+    expect(await registerForPush()).toMatchObject({ subscriptionToken: LEGACY_DEVICE_TOKEN });
+
+    expect(mockPushManager.subscribe).not.toHaveBeenCalled();
+    await vi.waitUntil(() => lastUpdateRequest()?.enabled === true, { interval: 1 });
+    expect(lastUpdateRequest()).toMatchObject({
+      type: SubscriptionType._SafariLegacyPush,
+      token: LEGACY_DEVICE_TOKEN,
+      enabled: true,
+    });
+    expect(pushModel.id).toBe(SUB_ID);
+  });
+
+  test('page load with the permission "default": the SDK records that the legacy grant is gone', async () => {
+    await loadLegacySubscriber('default');
+    await db.put('Options', { key: 'notificationPermission', value: 'default' });
+    OneSignal.config!.userConfig.notifyButton = { enable: false };
+
+    await internalInit();
+
+    MockNotification.permission = 'granted';
+    expect(await getCurrentPushToken()).toBeUndefined();
   });
 
   // Keep this test last: vi.resetModules() gives later imports a new module graph.

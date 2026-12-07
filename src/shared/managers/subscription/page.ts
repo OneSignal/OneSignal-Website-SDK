@@ -228,6 +228,14 @@ export class SubscriptionManagerPage extends SubscriptionManagerBase<ContextInte
       };
     }
 
+    // Safari does not need the service worker to show a push for a legacy token.
+    if (await getStoredSafariLegacyToken()) {
+      return {
+        subscribed: !!(isValidPushSubscription && subscriptionToken),
+        optedOut: !!optedOut,
+      };
+    }
+
     const workerRegistration =
       await this._context._serviceWorkerManager._getOneSignalRegistration();
     const notificationPermission = this._context._permissionManager._getNotificationPermission(
