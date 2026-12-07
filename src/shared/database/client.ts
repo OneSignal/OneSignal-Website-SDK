@@ -153,6 +153,15 @@ export const db = {
   ): Promise<IDBValidKey | undefined> {
     return guard(`put(${storeName})`, (_db) => _db.put(storeName, value), undefined);
   },
+  update<K extends IDBStoreName>(
+    storeName: K,
+    key: IndexedDBSchema[K]['key'],
+    fn: (
+      current: IndexedDBSchema[K]['value'] | undefined,
+    ) => IndexedDBSchema[K]['value'] | undefined,
+  ): Promise<undefined> {
+    return guard(`update(${storeName})`, (_db) => _db.update(storeName, key, fn), undefined);
+  },
   delete<K extends IDBStoreName>(storeName: K, key: IndexedDBSchema[K]['key']): Promise<undefined> {
     return guard(`delete(${storeName}/${key})`, (_db) => _db.delete(storeName, key), undefined);
   },

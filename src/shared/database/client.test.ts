@@ -481,3 +481,44 @@ describe('reopen after versionchange', () => {
     await client.closeDb();
   });
 });
+
+describe('update', () => {
+  const consent = { key: 'userConsent' as const, value: true };
+  // A fresh module, because the db timeout tests leave the shared one wedged.
+  let db: (typeof import('./client'))['db'];
+
+  beforeEach(async () => {
+    vi.resetModules();
+    ({ db } = await vi.importActual<typeof import('./client')>('./client'));
+  });
+
+  test('writes the value the callback returns', async () => {
+    await db.put('Options', consent);
+
+    await db.update('Options', 'userConsent', (current) => current && { ...current, value: false });
+
+    expect(await db.get('Options', 'userConsent')).toEqual({ key: 'userConsent', value: false });
+  });
+
+  test('writes nothing when the callback returns undefined', async () => {
+    await db.put('Options', consent);
+
+    await db.update('Options', 'userConsent', () => undefined);
+
+    expect(await db.get('Options', 'userConsent')).toEqual(consent);
+  });
+
+  test('a delete that starts during the update is not undone', async () => {
+    await db.put('Options', consent);
+
+    const update = db.update(
+      'Options',
+      'userConsent',
+      (current) => current && { ...current, value: false },
+    );
+    const remove = db.delete('Options', 'userConsent');
+    await Promise.all([update, remove]);
+
+    expect(await db.get('Options', 'userConsent')).toBeUndefined();
+  });
+});
