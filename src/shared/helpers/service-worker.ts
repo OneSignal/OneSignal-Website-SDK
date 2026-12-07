@@ -9,7 +9,7 @@ import { getAllNotificationClickedForOutcomes } from '../database/notifications'
 import Log from '../libraries/Log';
 import type { OutcomesNotificationClicked } from '../models/OutcomesNotificationEvents';
 import Path from '../models/Path';
-import { SessionStatus } from '../session/constants';
+import { ONESIGNAL_SESSION_KEY, SessionStatus } from '../session/constants';
 import { initializeNewSession } from '../session/helpers';
 import type { Session, SessionUser, UpsertOrDeactivateSessionPayload } from '../session/types';
 import { getBaseUrl } from './general';
@@ -173,12 +173,14 @@ async function sendPendingOnSession(user: SessionUser, session: Session): Promis
 // The request can wait through 120 s of retries, past the session threshold, so
 // the row may be gone or replaced by then. The flag goes on the stored row only
 // if it is still the same session; a write of the captured object could
-// recreate a row finalizeSession deleted.
+// recreate a row finalizeSession deleted. The check and the write share one
+// transaction, so a delete cannot run between them.
 async function markOnSessionPending(session: Session, externalId: string): Promise<void> {
-  const current = await getCurrentSession();
-  if (!current || current.startTimestamp !== session.startTimestamp) return;
-  current.onSessionPendingFor = externalId;
-  await db.put('Sessions', current);
+  await db.update('Sessions', ONESIGNAL_SESSION_KEY, (current) =>
+    current?.startTimestamp === session.startTimestamp
+      ? { ...current, onSessionPendingFor: externalId }
+      : undefined,
+  );
 }
 
 async function finalizeSession(
