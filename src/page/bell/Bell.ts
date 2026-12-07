@@ -1,4 +1,5 @@
 import type { AppUserConfigNotifyButton } from 'src/shared/config/types';
+import { needsNewSafariLegacyGrant } from 'src/shared/environment/detect';
 import {
   addCssClass,
   addDomElement,
@@ -180,7 +181,7 @@ export default class Bell {
   }
 
   async _create() {
-    if (!this._options.enable) return;
+    if (!this._options.enable || needsNewSafariLegacyGrant()) return;
 
     if (!CSS.supports('anchor-name: --a')) {
       Log._error('Bell requires CSS Anchor Positioning');

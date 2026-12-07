@@ -8,11 +8,12 @@ import LoginManager from 'src/page/managers/LoginManager';
 import FuturePushSubscriptionRecord from 'src/page/userModel/FuturePushSubscriptionRecord';
 import type { ContextInterface } from 'src/shared/context/types';
 import { getSubscription } from 'src/shared/database/subscription';
-import { getOneSignalApiUrl, useSafariLegacyPush } from 'src/shared/environment/detect';
+import { useSafariLegacyPush } from 'src/shared/environment/detect';
 import {
   MissingSafariWebIdError,
   OperationFailedError,
   PermissionBlockedError,
+  PushNotSupportedError,
   SWRegistrationError,
 } from 'src/shared/errors/common';
 import { getAppId } from 'src/shared/helpers/main';
@@ -118,8 +119,6 @@ export const updatePushSubscriptionModelWithRawSubscription = async (
 };
 
 export class SubscriptionManagerPage extends SubscriptionManagerBase<ContextInterface> {
-  private _safariPermissionPromptFailed = false;
-
   public async _isPushNotificationsEnabled(): Promise<boolean> {
     const subscriptionState = await this._getSubscriptionState();
     return subscriptionState.subscribed && !subscriptionState.optedOut;
@@ -286,7 +285,7 @@ export class SubscriptionManagerPage extends SubscriptionManagerBase<ContextInte
       throw PermissionBlockedError;
 
     if (useSafariLegacyPush()) {
-      rawPushSubscription = await this._subscribeSafari();
+      rawPushSubscription = this._subscribeSafari();
       await updatePushSubscriptionModelWithRawSubscription(rawPushSubscription);
       /* Now that permissions have been granted, install the service worker */
       Log._info('Installing SW on Safari');
@@ -304,78 +303,18 @@ export class SubscriptionManagerPage extends SubscriptionManagerBase<ContextInte
     return rawPushSubscription;
   }
 
-  private async _subscribeSafari(): Promise<RawPushSubscription> {
-    const pushSubscriptionDetails = new RawPushSubscription();
+  private _subscribeSafari(): RawPushSubscription {
     if (!this._config.safariWebId) {
       throw MissingSafariWebIdError;
     }
 
-    const { deviceToken: existingDeviceToken } =
+    const { deviceToken } =
       window.safari?.pushNotification?.permission(this._config.safariWebId) || {};
+    if (!deviceToken) throw PushNotSupportedError;
 
-    if (existingDeviceToken) {
-      pushSubscriptionDetails._setFromSafariSubscription(existingDeviceToken.toLowerCase());
-      return pushSubscriptionDetails;
-    }
-
-    /*
-      We're about to show the Safari native permission request. It can fail for a number of
-      reasons, e.g.:
-        - Setup-related reasons when developers just starting to get set up
-          - Address bar URL doesn't match safari certificate allowed origins (case-sensitive)
-          - Safari web ID doesn't match provided web ID
-          - Browsing in a Safari private window
-          - Bad icon DPI
-
-      but shouldn't fail for sites that have already gotten Safari working.
-
-      We'll show the permissionPromptDisplay event if the Safari user isn't already subscribed,
-      otherwise an already subscribed Safari user would not see the permission request again.
-    */
-    OneSignalEvent._trigger(OneSignal.EVENTS.PERMISSION_PROMPT_DISPLAYED);
-    const deviceToken = await this._subscribeSafariPromptPermission();
-    void triggerNotificationPermissionChanged();
-    if (deviceToken) {
-      pushSubscriptionDetails._setFromSafariSubscription(deviceToken);
-    } else {
-      this._safariPermissionPromptFailed = true;
-      throw new Error('Safari url/icon/certificate invalid or in private mode');
-    }
+    const pushSubscriptionDetails = new RawPushSubscription();
+    pushSubscriptionDetails._setFromSafariSubscription(deviceToken.toLowerCase());
     return pushSubscriptionDetails;
-  }
-
-  private async _subscribeSafariPromptPermission(): Promise<string | null> {
-    const requestPermission = (url: string) => {
-      return new Promise<string | null>((resolve) => {
-        window.safari?.pushNotification?.requestPermission(
-          url,
-          this._config.safariWebId,
-          { app_id: this._config.appId },
-          (response) => {
-            if (response && response.deviceToken) {
-              resolve(response.deviceToken.toLowerCase());
-            } else {
-              resolve(null);
-            }
-          },
-        );
-      });
-    };
-
-    if (!this._safariPermissionPromptFailed) {
-      return requestPermission(
-        `${getOneSignalApiUrl({
-          legacy: true,
-        }).toString()}safari/apps/${this._config.appId}`,
-      );
-    } else {
-      // If last attempt failed, retry with the legacy URL
-      return requestPermission(
-        `${getOneSignalApiUrl({
-          legacy: true,
-        }).toString()}safari`,
-      );
-    }
   }
 
   async _subscribeFcmFromPage(
