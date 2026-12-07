@@ -6,6 +6,7 @@ import type { ContextInterface } from '../context/types';
 import { db, getIdsValue, isReadwriteWedged } from '../database/client';
 import { getSubscription, setSubscription } from '../database/subscription';
 import type { OptionKey } from '../database/types';
+import { forgetRemovedSafariLegacyGrant } from '../environment/detect';
 import Log from '../libraries/Log';
 import { CustomLinkManager } from '../managers/CustomLinkManager';
 import { SubscriptionStrategyKind } from '../models/SubscriptionStrategyKind';
@@ -146,6 +147,7 @@ async function storeInitialValues() {
     key: 'notificationPermission',
     value: notificationPermission,
   });
+  await forgetRemovedSafariLegacyGrant(notificationPermission);
 }
 
 function setWelcomeNotificationFlag(): Promise<void> {

@@ -1,4 +1,5 @@
 import { db, getOptionsValue } from '../database/client';
+import { forgetRemovedSafariLegacyGrant } from '../environment/detect';
 import Log from '../libraries/Log';
 import { checkAndTriggerSubscriptionChanged } from '../listeners';
 import OneSignalEvent from '../services/OneSignalEvent';
@@ -21,7 +22,10 @@ const checkPermission = async (force: boolean): Promise<void> => {
   // context may have stored the new value first. Compare against this context's cache too.
   if (!force && !storedChanged && permission === OneSignal.Notifications.permissionNative) return;
 
-  if (storedChanged) await db.put('Options', { key: 'notificationPermission', value: permission });
+  if (storedChanged) {
+    await db.put('Options', { key: 'notificationPermission', value: permission });
+    await forgetRemovedSafariLegacyGrant(permission);
+  }
 
   OneSignalEvent._trigger(OneSignal.EVENTS.NOTIFICATION_PERMISSION_CHANGED_AS_STRING, permission);
   OneSignalEvent._trigger(
