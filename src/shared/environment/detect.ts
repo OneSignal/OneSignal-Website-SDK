@@ -47,6 +47,14 @@ export const useSafariLegacyPush = (): boolean => {
   return permission === 'granted' && deviceToken != null;
 };
 
+/**
+ * True when the browser has no standard Web Push and the user has no legacy Safari grant.
+ * The SDK does not ask for a new legacy grant, so it cannot subscribe this user.
+ */
+export const needsNewSafariLegacyGrant = (): boolean =>
+  useSafariLegacyPush() &&
+  !window.safari?.pushNotification?.permission(OneSignal.config?.safariWebId).deviceToken;
+
 export const supportsVapidPush =
   typeof PushSubscriptionOptions !== 'undefined' &&
   // eslint-disable-next-line no-prototype-builtins
@@ -59,13 +67,7 @@ export const useSafariVapidPush = () =>
 const API_URL_PORT = 3000;
 const TURBINE_API_URL_PORT = 18080;
 
-export const getOneSignalApiUrl = ({
-  action,
-  legacy = false,
-}: {
-  action?: string;
-  legacy?: boolean;
-} = {}): URL => {
+export const getOneSignalApiUrl = ({ action }: { action?: string } = {}): URL => {
   // using if statements to have better dead code elimination
   if (API_TYPE === 'development') {
     return isTurbineEndpoint(action)
@@ -75,8 +77,7 @@ export const getOneSignalApiUrl = ({
 
   if (API_TYPE === 'staging') return new URL(`https://${API_ORIGIN}/api/v1/`);
 
-  if (API_TYPE === 'production')
-    return new URL(legacy ? 'https://onesignal.com/api/v1/' : 'https://api.onesignal.com/');
+  if (API_TYPE === 'production') return new URL('https://api.onesignal.com/');
 
   throw new Error('Invalid API type');
 };

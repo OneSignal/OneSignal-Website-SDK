@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, test, vi } from 'vite-plus/test';
 
 import { SubscriptionType } from '../subscriptions/constants';
 import { encodeRFC3986URIComponent } from '../utils/encode';
-import { getSubscriptionType, useSafariLegacyPush } from './detect';
+import { getSubscriptionType, needsNewSafariLegacyGrant, useSafariLegacyPush } from './detect';
 
 let getOneSignalApiUrl: typeof import('src/shared/environment/detect').getOneSignalApiUrl;
 
@@ -81,13 +81,6 @@ describe('Environment Helper', () => {
     (global as any).__API_TYPE__ = 'production';
     await resetModules();
     expect(getOneSignalApiUrl().toString()).toBe('https://api.onesignal.com/');
-
-    // production - legacy
-    expect(
-      getOneSignalApiUrl({
-        legacy: true,
-      }).toString(),
-    ).toBe('https://onesignal.com/api/v1/');
   });
 });
 
@@ -178,5 +171,34 @@ describe('getSubscriptionType', () => {
     mockSafariPushNotification('default', null);
     OneSignal.config!.safariWebId = FAKE_SAFARI_WEB_ID;
     expect(getSubscriptionType()).toBe(SubscriptionType._SafariLegacyPush);
+  });
+});
+
+describe('needsNewSafariLegacyGrant', () => {
+  beforeEach(() => {
+    TestEnvironment.initialize();
+    clearSafariWindow();
+    clearVapidSupport();
+    OneSignal.config!.safariWebId = FAKE_SAFARI_WEB_ID;
+  });
+
+  test('returns true on a browser with only legacy push when the user has no legacy grant', () => {
+    mockSafariPushNotification('default', null);
+    expect(needsNewSafariLegacyGrant()).toBe(true);
+  });
+
+  test('returns false when the user has a legacy grant', () => {
+    mockSafariPushNotification('granted', 'aabbccdd11223344');
+    expect(needsNewSafariLegacyGrant()).toBe(false);
+  });
+
+  test('returns false when the browser supports VAPID', () => {
+    mockVapidSupport();
+    mockSafariPushNotification('default', null);
+    expect(needsNewSafariLegacyGrant()).toBe(false);
+  });
+
+  test('returns false when window.safari is undefined', () => {
+    expect(needsNewSafariLegacyGrant()).toBe(false);
   });
 });
