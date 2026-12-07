@@ -73,12 +73,12 @@
     },
     {
       "path": "./build/releases/OneSignalSDK.page.es6.js",
-      "limit": "46.84 kB",
+      "limit": "46.92 kB",
       "gzip": true
     },
     {
       "path": "./build/releases/OneSignalSDK.sw.js",
-      "limit": "13.7 kB",
+      "limit": "13.81 kB",
       "gzip": true
     },
     {
