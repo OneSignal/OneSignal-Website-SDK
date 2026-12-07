@@ -1,32 +1,28 @@
-import JSONP from 'jsonp';
-
 import type { ServerAppConfig } from '../config/types';
+import { enforceAppId } from '../context/helpers';
 import { getOneSignalApiUrl } from '../environment/detect';
-import { IS_SERVICE_WORKER } from '../utils/env';
-import { downloadSWServerAppConfig } from './sw';
 
-export function jsonpLib(url: string, fn: (err: Error | null, data: ServerAppConfig) => void) {
-  // Explicit opts prevent prototype pollution
-  JSONP(url, { prefix: '__jp', name: undefined, param: 'callback', timeout: 60000 }, fn);
-}
+const CONFIG_TIMEOUT_MS = 60_000;
 
 export async function downloadServerAppConfig(appId: string): Promise<ServerAppConfig> {
-  if (!IS_SERVICE_WORKER) {
-    return await new Promise<ServerAppConfig>((resolve, reject) => {
-      // Due to CloudFlare's algorithms, the .js extension is required for proper caching. Don't remove it!
-      jsonpLib(
-        `${getOneSignalApiUrl().toString()}sync/${appId}/web`,
-        (err: Error | null, data: ServerAppConfig) => {
-          if (err) reject(err);
-          else {
-            if (data.success) resolve(data);
-            // For JSONP, we return a 200 even for errors, there's a success: false param
-            else reject(data);
-          }
-        },
-      );
+  enforceAppId(appId);
+  // AbortSignal.timeout needs Safari 16, and legacy Safari push runs on older versions.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CONFIG_TIMEOUT_MS);
+  try {
+    // No custom headers, so this stays a CORS simple request: a preflight would skip
+    // Cloudflare's cache and hit the origin on every page load.
+    const response = await fetch(`${getOneSignalApiUrl().toString()}sync/${appId}/web`, {
+      signal: controller.signal,
     });
-  } else {
-    return await downloadSWServerAppConfig(appId);
+    if (!response.ok) {
+      throw new Error(`App config request failed with HTTP ${response.status}`);
+    }
+    const data: ServerAppConfig = await response.json();
+    // The endpoint returns 200 for app errors, with success: false and an error code
+    if (!data?.success) throw data;
+    return data;
+  } finally {
+    clearTimeout(timer);
   }
 }
