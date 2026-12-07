@@ -501,9 +501,11 @@ describe('update', () => {
   });
 
   test('writes nothing when the callback returns undefined', async () => {
+    await db.put('Options', consent);
+
     await db.update('Options', 'userConsent', () => undefined);
 
-    expect(await db.get('Options', 'userConsent')).toBeUndefined();
+    expect(await db.get('Options', 'userConsent')).toEqual(consent);
   });
 
   test('a delete that starts during the update is not undone', async () => {

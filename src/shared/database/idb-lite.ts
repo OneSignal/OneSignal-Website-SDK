@@ -36,7 +36,9 @@ export function wrapDb<S extends { [K in keyof S]: { key: IDBValidKey; value: un
           if (next !== undefined) objectStore.put(next);
         };
         tx.oncomplete = () => resolve(undefined);
-        tx.onerror = tx.onabort = () => reject(tx.error);
+        // tx.error is still null when onerror fires; a failed request aborts the
+        // transaction, and onabort has the error.
+        tx.onabort = () => reject(tx.error);
       }),
     delete: async <K extends keyof S & string>(s: K, k: S[K]['key']) =>
       wrapRequest(store(s, 'readwrite').delete(k)),
