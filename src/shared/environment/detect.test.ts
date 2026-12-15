@@ -59,6 +59,14 @@ describe('Environment Helper', () => {
     await resetModules();
     expect(getOneSignalApiUrl().toString()).toBe('https://onesignal-staging.com/api/v1/');
 
+    // staging - api host
+    (global as any).__API_ORIGIN__ = 'api.staging.onesignal.com';
+    await resetModules();
+    expect(getOneSignalApiUrl().toString()).toBe('https://api.staging.onesignal.com/');
+    expect(getOneSignalApiUrl({ legacy: true }).toString()).toBe(
+      'https://api.staging.onesignal.com/api/v1/',
+    );
+
     // development -  turbine endpoint
     (global as any).__API_ORIGIN__ = 'localhost';
     (global as any).__API_TYPE__ = 'development';

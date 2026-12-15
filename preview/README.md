@@ -15,7 +15,7 @@ A Vite-based sandbox for exercising a built OneSignal Web SDK against a real bro
    cd preview
    vp run start            # alias for start:dev
    vp run start:dev        # local SDK against the production OneSignal API
-   vp run start:dev-stag   # local SDK against staging (API_TYPE=staging, API_ORIGIN=staging.onesignal.com)
+   vp run start:dev-stag   # local SDK against staging (API_TYPE=staging, API_ORIGIN=api.staging.onesignal.com)
    ```
 
    Both scripts produce a `BUILD_TYPE=development` build, so the SDK shim loads its ES6 bundle from `localhost:4001` rather than `cdn.onesignal.com`. They only differ in which OneSignal API origin the SDK talks to.
