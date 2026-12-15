@@ -247,10 +247,12 @@ function hasLocalId(...ids: (string | undefined)[]): boolean {
  * Moves the session to the user who logged in or out. A held create moves with
  * the session and keeps its start time. An anonymous session whose create went
  * out stays on that user, so a login adds no session; the external ID is kept
- * so a later switch splits. A logged-in user's session splits, even while its
- * create waits for server IDs: the worker never gets that user's, so that part
- * is not reported rather than counted for the next user. A session past the
- * threshold is left for the next upsert to end.
+ * so a later switch splits. If that login resolves to another existing user
+ * instead, the session splits once the server IDs arrive, so its time is not
+ * reported for the abandoned anonymous user. A logged-in user's session splits,
+ * even while its create waits for server IDs: the worker never gets that
+ * user's, so that part is not reported rather than counted for the next user.
+ * A session past the threshold is left for the next upsert to end.
  */
 export async function switchSessionUser(options: UpsertOrDeactivateSessionPayload): Promise<void> {
   // A split ends a session whose create may have just gone out.
@@ -263,7 +265,14 @@ async function moveOrSplitSession(user: UpsertOrDeactivateSessionPayload): Promi
   const session = await getCurrentSession();
   if (!session?.usesSessionsApi || !session.sessionId || hasExpired(session, user)) return false;
   // Sent again once the switch finishes, with the server IDs.
-  if (session.externalId === user.externalId) return releaseHeldCreate(user, session, false);
+  if (session.externalId === user.externalId) {
+    // Only a login whose identify gets a 409 replaces one server user ID with another.
+    return !isCreateHeld(session) &&
+      !hasLocalId(user.onesignalId) &&
+      session.onesignalId !== user.onesignalId
+      ? splitSession(user, session)
+      : releaseHeldCreate(user, session, false);
+  }
 
   if (session.externalId && !session.isCreateHeld) return splitSession(user, session);
 

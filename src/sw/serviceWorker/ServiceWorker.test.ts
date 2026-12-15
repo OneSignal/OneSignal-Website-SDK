@@ -2740,6 +2740,50 @@ describe('ServiceWorker', () => {
           expect((await current()).sessionId).not.toBe('s1');
         });
 
+        test('a login after the anonymous create went out keeps the session once it resolves to the same user', async () => {
+          await db.put('Sessions', apiSession({ externalId: undefined }));
+
+          await switchTo({ externalId: 'user-a', onesignalId: 'local-user' });
+          await switchTo({ externalId: 'user-a', onesignalId: ONESIGNAL_ID });
+
+          expect(await current()).toMatchObject({ sessionId: 's1', onesignalId: ONESIGNAL_ID });
+          expect(await queued()).toEqual([]);
+        });
+
+        test('a login after the anonymous create went out splits once it resolves to an existing user', async () => {
+          vi.useFakeTimers({ toFake: ['Date'] });
+          const switchedAt = Date.now();
+          await db.put('Sessions', apiSession({ externalId: undefined }));
+
+          await switchTo({ externalId: 'user-a', onesignalId: 'local-user' });
+          await switchTo({ externalId: 'user-a', onesignalId: OTHER_ID });
+
+          const next = await current();
+          expect(next.sessionId).not.toBe('s1');
+          expect(next).toMatchObject({
+            onesignalId: OTHER_ID,
+            externalId: 'user-a',
+            sessionsApiStartTimestamp: switchedAt,
+            accumulatedDuration: 0,
+          });
+          expect(await queued()).toEqual([
+            expect.objectContaining({
+              kind: 'update',
+              sessionId: 's1',
+              onesignalId: ONESIGNAL_ID,
+              endTime: switchedAt,
+            }),
+            expect.objectContaining({
+              kind: 'create',
+              sessionId: next.sessionId,
+              onesignalId: OTHER_ID,
+              startTime: switchedAt,
+            }),
+          ]);
+          expect(drainSessionRequests).toHaveBeenCalledOnce();
+          vi.useRealTimers();
+        });
+
         test('a focused split ends the session at the switch and starts the next one for the new user', async () => {
           vi.useFakeTimers({ toFake: ['Date'] });
           const switchedAt = Date.now();
