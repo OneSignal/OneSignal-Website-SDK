@@ -1,3 +1,4 @@
+import { db, getOptionsValue } from '../database/client';
 import {
   DeliveryPlatformKind,
   type DeliveryPlatformKindValue,
@@ -45,6 +46,52 @@ export const useSafariLegacyPush = (): boolean => {
 
   const { permission, deviceToken } = window.safari.pushNotification.permission(safariWebId);
   return permission === 'granted' && deviceToken != null;
+};
+
+// The model store is in memory, so this check does not read IndexedDB.
+const hasLegacyModelWithoutLegacyApi = (): boolean =>
+  window.safari?.pushNotification == undefined &&
+  OneSignal._coreDirector._subscriptionModelStore
+    ._list()
+    .some((model) => model.type === SubscriptionType._SafariLegacyPush);
+
+/**
+ * Records that the legacy Safari grant is gone. With the permission "default", the next
+ * grant comes from a Safari prompt, and Safari then shows notifications for a VAPID token.
+ *
+ * The permission "denied" does not record this, because the user can allow the site again
+ * in the Safari settings with no prompt.
+ */
+export const forgetRemovedSafariLegacyGrant = async (
+  permission: NotificationPermission,
+): Promise<void> => {
+  if (permission === 'default' && hasLegacyModelWithoutLegacyApi()) {
+    await db.put('Options', { key: 'safariLegacyGrantRemoved', value: true });
+  }
+};
+
+/**
+ * Returns the token of the stored legacy Safari subscription when the browser has no
+ * `window.safari.pushNotification` API to report the legacy grant.
+ *
+ * A VAPID subscribe for a user with a legacy grant stops the notifications of that user,
+ * because of a Safari bug. Without the legacy API, the stored subscription is the only
+ * record of the grant.
+ */
+export const getStoredSafariLegacyToken = async (): Promise<string | undefined> => {
+  if (
+    !isBrowser() ||
+    getBrowserName() !== Browser._Safari ||
+    Notification.permission !== 'granted' ||
+    !hasLegacyModelWithoutLegacyApi() ||
+    (await getOptionsValue<boolean>('safariLegacyGrantRemoved'))
+  ) {
+    return undefined;
+  }
+
+  const pushModel = await OneSignal._coreDirector._getPushSubscriptionModelByLastKnownToken();
+  if (pushModel?.type !== SubscriptionType._SafariLegacyPush) return undefined;
+  return pushModel.token || undefined;
 };
 
 export const supportsVapidPush =

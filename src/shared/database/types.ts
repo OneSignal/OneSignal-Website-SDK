@@ -28,6 +28,7 @@ export type OptionKey =
   | 'previousExternalId'
   | 'previousOneSignalId'
   | 'promptDismissCount'
+  | 'safariLegacyGrantRemoved'
   | 'subscription'
   | 'subscriptionCreatedAt'
   | 'subscriptionExpirationTime'

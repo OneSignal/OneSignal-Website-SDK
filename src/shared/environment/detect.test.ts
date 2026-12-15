@@ -1,10 +1,21 @@
-import { APP_ID } from '__test__/constants';
+import { APP_ID, DEFAULT_USER_AGENT, SUB_ID, USER_AGENTS } from '__test__/constants';
 import { TestEnvironment } from '__test__/support/environment/TestEnvironment';
-import { beforeEach, describe, expect, test, vi } from 'vite-plus/test';
+import MockNotification from '__test__/support/mocks/MockNotification';
+import { SubscriptionModel } from 'src/core/models/SubscriptionModel';
+import { ModelChangeTags } from 'src/core/types/models';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vite-plus/test';
 
+import { db } from '../database/client';
+import { getAppState, setAppState } from '../database/config';
 import { SubscriptionType } from '../subscriptions/constants';
+import type { SubscriptionTypeValue } from '../subscriptions/types';
 import { encodeRFC3986URIComponent } from '../utils/encode';
-import { getSubscriptionType, useSafariLegacyPush } from './detect';
+import {
+  forgetRemovedSafariLegacyGrant,
+  getStoredSafariLegacyToken,
+  getSubscriptionType,
+  useSafariLegacyPush,
+} from './detect';
 
 let getOneSignalApiUrl: typeof import('src/shared/environment/detect').getOneSignalApiUrl;
 
@@ -178,5 +189,105 @@ describe('getSubscriptionType', () => {
     mockSafariPushNotification('default', null);
     OneSignal.config!.safariWebId = FAKE_SAFARI_WEB_ID;
     expect(getSubscriptionType()).toBe(SubscriptionType._SafariLegacyPush);
+  });
+});
+
+describe('getStoredSafariLegacyToken', () => {
+  const LEGACY_DEVICE_TOKEN = 'aabbccdd11223344';
+
+  const setUserAgent = (userAgent: string) => {
+    Object.defineProperty(navigator, 'userAgent', { value: userAgent, writable: true });
+  };
+
+  const storePushSubscription = async (
+    permission: NotificationPermission,
+    type: SubscriptionTypeValue = SubscriptionType._SafariLegacyPush,
+  ) => {
+    TestEnvironment.initialize({ permission });
+    const pushModel = new SubscriptionModel();
+    pushModel._initializeFromJson({ id: SUB_ID, token: LEGACY_DEVICE_TOKEN, type });
+    OneSignal._coreDirector._subscriptionModelStore._replaceAll(
+      [pushModel],
+      ModelChangeTags._NoPropogate,
+    );
+    await setAppState({ ...(await getAppState()), lastKnownPushToken: LEGACY_DEVICE_TOKEN });
+  };
+
+  beforeEach(() => {
+    setUserAgent(USER_AGENTS.SAFARI_MAC);
+    clearSafariWindow();
+  });
+
+  afterEach(() => {
+    setUserAgent(DEFAULT_USER_AGENT);
+    MockNotification.permission = 'default';
+    vi.restoreAllMocks();
+  });
+
+  test('returns the token of a stored legacy subscription when window.safari is undefined', async () => {
+    await storePushSubscription('granted');
+    expect(await getStoredSafariLegacyToken()).toBe(LEGACY_DEVICE_TOKEN);
+  });
+
+  test('returns undefined when the permission is not "granted"', async () => {
+    await storePushSubscription('default');
+    expect(await getStoredSafariLegacyToken()).toBeUndefined();
+  });
+
+  test('returns undefined when the stored subscription is a VAPID subscription', async () => {
+    await storePushSubscription('granted', SubscriptionType._SafariPush);
+    expect(await getStoredSafariLegacyToken()).toBeUndefined();
+  });
+
+  test('does not read IndexedDB when no legacy subscription is stored', async () => {
+    await storePushSubscription('granted', SubscriptionType._SafariPush);
+    const dbGet = vi.spyOn(db, 'get');
+
+    await getStoredSafariLegacyToken();
+
+    expect(dbGet).not.toHaveBeenCalled();
+  });
+
+  test('returns undefined after the SDK saw the permission "default"', async () => {
+    await storePushSubscription('default');
+    await forgetRemovedSafariLegacyGrant('default');
+
+    MockNotification.permission = 'granted';
+    expect(await getStoredSafariLegacyToken()).toBeUndefined();
+  });
+
+  test('returns the token after the SDK saw the permission "denied"', async () => {
+    await storePushSubscription('denied');
+    await forgetRemovedSafariLegacyGrant('denied');
+
+    MockNotification.permission = 'granted';
+    expect(await getStoredSafariLegacyToken()).toBe(LEGACY_DEVICE_TOKEN);
+  });
+
+  test('the permission "default" does not change a browser that has the legacy Safari API', async () => {
+    await storePushSubscription('default');
+    mockSafariPushNotification('default', null);
+    await forgetRemovedSafariLegacyGrant('default');
+
+    clearSafariWindow();
+    MockNotification.permission = 'granted';
+    expect(await getStoredSafariLegacyToken()).toBe(LEGACY_DEVICE_TOKEN);
+  });
+
+  test('returns undefined when no push subscription is stored', async () => {
+    TestEnvironment.initialize({ permission: 'granted' });
+    expect(await getStoredSafariLegacyToken()).toBeUndefined();
+  });
+
+  test('returns undefined when the legacy Safari API is available', async () => {
+    await storePushSubscription('granted');
+    mockSafariPushNotification('granted', LEGACY_DEVICE_TOKEN);
+    expect(await getStoredSafariLegacyToken()).toBeUndefined();
+  });
+
+  test('returns undefined on a browser that is not Safari', async () => {
+    await storePushSubscription('granted');
+    setUserAgent(DEFAULT_USER_AGENT);
+    expect(await getStoredSafariLegacyToken()).toBeUndefined();
   });
 });

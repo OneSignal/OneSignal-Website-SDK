@@ -1,5 +1,9 @@
 import { getDBAppConfig } from '../database/config';
-import { getOneSignalApiUrl, useSafariLegacyPush } from '../environment/detect';
+import {
+  getOneSignalApiUrl,
+  getStoredSafariLegacyToken,
+  useSafariLegacyPush,
+} from '../environment/detect';
 import { AppIDMissingError, MalformedArgumentError } from '../errors/common';
 import Log from '../libraries/Log';
 import type { NotificationIcons } from '../notifications/types';
@@ -95,6 +99,9 @@ export async function getCurrentPushToken(): Promise<string | undefined> {
     ).deviceToken;
     return safariToken?.toLowerCase() || undefined;
   }
+
+  const storedLegacyToken = await getStoredSafariLegacyToken();
+  if (storedLegacyToken) return storedLegacyToken;
 
   const registration = await OneSignal._context._serviceWorkerManager._getRegistration();
   if (!registration) {
