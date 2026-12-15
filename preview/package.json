@@ -9,11 +9,5 @@
     "start:dev": "./start.sh build:dev dev",
     "start:dev-stag": "./start.sh build:dev-stag dev"
   },
-  "devEngines": {
-    "packageManager": {
-      "name": "bun",
-      "version": "1.4.3",
-      "onFail": "download"
-    }
-  }
+  "packageManager": "bun@1.4.5"
 }

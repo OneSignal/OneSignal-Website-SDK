@@ -19,6 +19,27 @@ export function wrapDb<S extends { [K in keyof S]: { key: IDBValidKey; value: un
       wrapRequest(store(s).getAll()),
     put: async <K extends keyof S & string>(s: K, v: S[K]['value']) =>
       wrapRequest(store(s, 'readwrite').put(v)),
+    // The get and the put share one readwrite transaction, so no other write can
+    // run between them. The put starts in onsuccess, before the transaction can
+    // auto-commit.
+    update: <K extends keyof S & string>(
+      s: K,
+      k: S[K]['key'],
+      fn: (current: S[K]['value'] | undefined) => S[K]['value'] | undefined,
+    ) =>
+      new Promise<undefined>((resolve, reject) => {
+        const objectStore = store(s, 'readwrite');
+        const tx = objectStore.transaction;
+        const req = objectStore.get(k);
+        req.onsuccess = () => {
+          const next = fn(req.result);
+          if (next !== undefined) objectStore.put(next);
+        };
+        tx.oncomplete = () => resolve(undefined);
+        // tx.error is still null when onerror fires; a failed request aborts the
+        // transaction, and onabort has the error.
+        tx.onabort = () => reject(tx.error);
+      }),
     delete: async <K extends keyof S & string>(s: K, k: S[K]['key']) =>
       wrapRequest(store(s, 'readwrite').delete(k)),
     clear: async <K extends keyof S & string>(s: K) => wrapRequest(store(s, 'readwrite').clear()),

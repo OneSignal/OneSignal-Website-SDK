@@ -16,6 +16,7 @@ import Path from '../models/Path';
 import {
   CLICK_ATTRIBUTION_WINDOW_SECONDS,
   HEARTBEAT_SLACK_SECONDS,
+  ONESIGNAL_SESSION_KEY,
   SessionStatus,
 } from '../session/constants';
 import { initializeNewSession, isBackgroundOrigin, toHeartbeatInterval } from '../session/helpers';
@@ -503,14 +504,16 @@ async function sendPendingOnSession(user: SessionUser, session: Session): Promis
 }
 
 // The request can outlast the session threshold, so the row may be gone or
-// replaced by then. The flag goes on the stored row only
-// if it is still the same session; a write of the captured object could
-// recreate a row finalizeSession deleted.
+// replaced by then. The flag goes on the stored row only if it is still the
+// same session; a write of the captured object could recreate a row
+// finalizeSession deleted. The check and the write share one transaction, so a
+// delete cannot run between them.
 async function markOnSessionPending(session: Session, externalId: string): Promise<void> {
-  const current = await getCurrentSession();
-  if (!current || current.startTimestamp !== session.startTimestamp) return;
-  current.onSessionPendingFor = externalId;
-  await db.put('Sessions', current);
+  await db.update('Sessions', ONESIGNAL_SESSION_KEY, (current) =>
+    current?.startTimestamp === session.startTimestamp
+      ? { ...current, onSessionPendingFor: externalId }
+      : undefined,
+  );
 }
 
 async function finalizeSession(

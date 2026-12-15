@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "LOGGING=false vp dev",
     "dev:logging": "LOGGING=true vp dev",
+    "dev:staging": "API=staging API_ORIGIN=staging.onesignal.com LOGGING=false vp dev",
     "ngrok": "./build/scripts/ngrok.sh",
     "prebuild": "mkdir -p build/stats",
     "build:sdk": "LIB=sdk vp build",
@@ -30,8 +31,8 @@
     "build:dev-dev:watch": "API=development vp run build:dev:watch",
     "build:dev-prod": "API=production API_ORIGIN=onesignal.com vp run build:dev",
     "build:dev-prod:watch": "API=production API_ORIGIN=onesignal.com vp run build:dev:watch",
-    "build:dev-stag": "API=staging API_ORIGIN=onesignal.com vp run build:dev",
-    "build:dev-stag:watch": "API=staging API_ORIGIN=onesignal.com vp run build:dev:watch",
+    "build:dev-stag": "API=staging API_ORIGIN=staging.onesignal.com vp run build:dev",
+    "build:dev-stag:watch": "API=staging API_ORIGIN=staging.onesignal.com vp run build:dev:watch",
     "test": "vp test run --coverage",
     "test:watch": "vp test watch --coverage",
     "validate:build": "node build/scripts/validate.js",
@@ -39,16 +40,12 @@
     "lint:fix": "vp check --fix",
     "prepare": "vp config"
   },
-  "dependencies": {
-    "jsonp": "github:OneSignal/jsonp#onesignal"
-  },
   "devDependencies": {
     "@size-limit/file": "12.0.0",
     "@types/bun": "^1.3.10",
     "@types/intl-tel-input": "^18.1.4",
     "@types/jsdom": "^28.0.0",
-    "@types/jsonp": "^0.2.3",
-    "@vitest/coverage-v8": "5.0.5",
+    "@vitest/coverage-v8": "5.1.0",
     "concurrently": "^9.2.1",
     "fake-indexeddb": "6.2.5",
     "intl-tel-input": "^25.15.1",
@@ -58,16 +55,16 @@
     "terser": "^5.47.1",
     "type-fest": "^5.4.4",
     "typescript": "^7.0.2",
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0",
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.5.1",
     "vite-bundle-analyzer": "^1.3.6",
     "vite-plugin-mkcert": "^2.0.0",
-    "vite-plus": "1.4.0"
+    "vite-plus": "1.5.1"
   },
   "overrides": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.4.0"
+    "vite": "npm:@voidzero-dev/vite-plus-core@1.5.1"
   },
   "config": {
-    "sdkVersion": "160900"
+    "sdkVersion": "160901"
   },
   "size-limit": [
     {
@@ -91,11 +88,5 @@
       "gzip": true
     }
   ],
-  "devEngines": {
-    "packageManager": {
-      "name": "bun",
-      "version": "1.4.3",
-      "onFail": "download"
-    }
-  }
+  "packageManager": "bun@1.4.5"
 }
