@@ -2612,8 +2612,11 @@ describe('ServiceWorker', () => {
           (await db.getAll('SessionRequests')).sort((a, b) => a.order - b.order);
         const page = { ...baseMessagePayload, isSafari: false, sessionThreshold: 30 };
         const anonymous = { externalId: undefined };
+        let otherTabFocused = false;
         const switchTo = (user: Partial<UpsertOrDeactivateSessionPayload>) =>
-          switchSessionUser({ ...page, sessionOrigin: SessionOrigin._UserSwitch, ...user });
+          switchSessionUser({ ...page, sessionOrigin: SessionOrigin._UserSwitch, ...user }, () =>
+            Promise.resolve(otherTabFocused),
+          );
         const apiSession = (overrides: Partial<Session> = {}): Session => ({
           ...session,
           accumulatedDuration: 40,
@@ -2628,6 +2631,7 @@ describe('ServiceWorker', () => {
         const current = async () => (await getCurrentSession())!;
 
         beforeEach(async () => {
+          otherTabFocused = false;
           setUpdateUserResponse();
           getHandler({ uri: '**/outcomes/measure', method: 'post', status: 200 });
           vi.mocked(drainSessionRequests).mockClear();
@@ -2750,39 +2754,47 @@ describe('ServiceWorker', () => {
           expect(await queued()).toEqual([]);
         });
 
-        test('a login after the anonymous create went out splits once it resolves to an existing user', async () => {
-          vi.useFakeTimers({ toFake: ['Date'] });
-          const switchedAt = Date.now();
-          await db.put('Sessions', apiSession({ externalId: undefined }));
+        test.each<[string, Partial<UpsertOrDeactivateSessionPayload>, boolean]>([
+          ['from a focused tab', { isFocused: true }, false],
+          ['from an older page that sends no focus state', {}, false],
+          ['from an unfocused tab while another tab has focus', { isFocused: false }, true],
+        ])(
+          'a login after the anonymous create went out splits once it resolves to an existing user, %s',
+          async (_, focus, otherFocused) => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            const switchedAt = Date.now();
+            otherTabFocused = otherFocused;
+            await db.put('Sessions', apiSession({ externalId: undefined }));
 
-          await switchTo({ externalId: 'user-a', onesignalId: 'local-user' });
-          await switchTo({ externalId: 'user-a', onesignalId: OTHER_ID });
+            await switchTo({ externalId: 'user-a', onesignalId: 'local-user', ...focus });
+            await switchTo({ externalId: 'user-a', onesignalId: OTHER_ID, ...focus });
 
-          const next = await current();
-          expect(next.sessionId).not.toBe('s1');
-          expect(next).toMatchObject({
-            onesignalId: OTHER_ID,
-            externalId: 'user-a',
-            sessionsApiStartTimestamp: switchedAt,
-            accumulatedDuration: 0,
-          });
-          expect(await queued()).toEqual([
-            expect.objectContaining({
-              kind: 'update',
-              sessionId: 's1',
-              onesignalId: ONESIGNAL_ID,
-              endTime: switchedAt,
-            }),
-            expect.objectContaining({
-              kind: 'create',
-              sessionId: next.sessionId,
+            const next = await current();
+            expect(next.sessionId).not.toBe('s1');
+            expect(next).toMatchObject({
               onesignalId: OTHER_ID,
-              startTime: switchedAt,
-            }),
-          ]);
-          expect(drainSessionRequests).toHaveBeenCalledOnce();
-          vi.useRealTimers();
-        });
+              externalId: 'user-a',
+              sessionsApiStartTimestamp: switchedAt,
+              accumulatedDuration: 0,
+            });
+            expect(await queued()).toEqual([
+              expect.objectContaining({
+                kind: 'update',
+                sessionId: 's1',
+                onesignalId: ONESIGNAL_ID,
+                endTime: switchedAt,
+              }),
+              expect.objectContaining({
+                kind: 'create',
+                sessionId: next.sessionId,
+                onesignalId: OTHER_ID,
+                startTime: switchedAt,
+              }),
+            ]);
+            expect(drainSessionRequests).toHaveBeenCalledOnce();
+            vi.useRealTimers();
+          },
+        );
 
         test('a login that resolves to an existing user after the tab hid ends the session now and starts the next one on the next activation', async () => {
           vi.useFakeTimers({ toFake: ['Date'] });
@@ -2822,6 +2834,37 @@ describe('ServiceWorker', () => {
           });
           vi.useRealTimers();
         });
+
+        test.each([
+          ['a login to another user', 'user-b'],
+          ['a logout', undefined],
+        ])(
+          '%s from a hidden tab ends the session now and holds the next one',
+          async (_, externalId) => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            const switchedAt = Date.now();
+            await db.put('Sessions', apiSession());
+
+            await switchTo({ externalId, onesignalId: OTHER_ID, isFocused: false });
+
+            expect(await queued()).toEqual([
+              expect.objectContaining({
+                kind: 'update',
+                sessionId: 's1',
+                durationSeconds: 60,
+                endTime: switchedAt,
+              }),
+            ]);
+            expect(await current()).toMatchObject({
+              externalId,
+              onesignalId: OTHER_ID,
+              status: SessionStatus._Inactive,
+              lastDeactivatedTimestamp: switchedAt,
+              isSplitPending: true,
+            });
+            vi.useRealTimers();
+          },
+        );
 
         test('a replay of the first switch message, with the local id, does not split', async () => {
           await db.put('Sessions', apiSession({ externalId: undefined }));

@@ -135,8 +135,8 @@ export function run() {
           seq: ++userSwitchSeq,
         };
         event.waitUntil(
-          switchSessionUser(payload as UpsertOrDeactivateSessionPayload).catch((e) =>
-            Log._error('[SW] session user switch failed', e),
+          switchSessionUser(payload as UpsertOrDeactivateSessionPayload, hasFocusedClient).catch(
+            (e) => Log._error('[SW] session user switch failed', e),
           ),
         );
         break;
@@ -431,6 +431,10 @@ async function getWindowClients(): Promise<ReadonlyArray<WindowClient>> {
   });
 }
 
+async function hasFocusedClient(): Promise<boolean> {
+  return (await getWindowClients()).some((c) => c.focused);
+}
+
 async function updateSessionBasedOnHasActive(
   event: ExtendableMessageEvent,
   hasAnyActiveSessions: boolean,
@@ -448,7 +452,7 @@ async function updateSessionBasedOnHasActive(
   // The refresh used a payload from before the switch, so it may have started
   // the session for the previous user. A switch for the user it follows is a no-op.
   if (lastUserSwitch && lastUserSwitch.seq > userSwitchSeqAtMessage) {
-    await switchSessionUser(lastUserSwitch.payload);
+    await switchSessionUser(lastUserSwitch.payload, hasFocusedClient);
   }
 }
 

@@ -254,14 +254,20 @@ function hasLocalId(...ids: (string | undefined)[]): boolean {
  * user's, so that part is not reported rather than counted for the next user.
  * A session past the threshold is left for the next upsert to end.
  */
-export async function switchSessionUser(options: UpsertOrDeactivateSessionPayload): Promise<void> {
+export async function switchSessionUser(
+  options: UpsertOrDeactivateSessionPayload,
+  hasFocusedClient: () => Promise<boolean>,
+): Promise<void> {
   // A split ends a session whose create may have just gone out.
-  if (await serializeSessionRefresh(() => moveOrSplitSession(options))) {
+  if (await serializeSessionRefresh(() => moveOrSplitSession(options, hasFocusedClient))) {
     await drainSessionRequests(true);
   }
 }
 
-async function moveOrSplitSession(user: UpsertOrDeactivateSessionPayload): Promise<boolean> {
+async function moveOrSplitSession(
+  user: UpsertOrDeactivateSessionPayload,
+  hasFocusedClient: () => Promise<boolean>,
+): Promise<boolean> {
   const session = await getCurrentSession();
   if (!session?.usesSessionsApi || !session.sessionId || hasExpired(session, user)) return false;
   // Sent again once the switch finishes, with the server IDs.
@@ -271,11 +277,13 @@ async function moveOrSplitSession(user: UpsertOrDeactivateSessionPayload): Promi
     return !isCreateHeld(session) &&
       !hasLocalId(user.onesignalId) &&
       session.onesignalId !== user.onesignalId
-      ? splitSession(user, session)
+      ? splitSession(user, session, hasFocusedClient)
       : releaseHeldCreate(user, session, false);
   }
 
-  if (session.externalId && !session.isCreateHeld) return splitSession(user, session);
+  if (session.externalId && !session.isCreateHeld) {
+    return splitSession(user, session, hasFocusedClient);
+  }
 
   if (isCreateHeld(session)) {
     session.onesignalId = user.onesignalId;
@@ -303,13 +311,20 @@ function hasExpired(session: Session, { sessionThreshold }: UpsertOrDeactivateSe
  * session, its start time and the legacy reporting go on, so no on_session,
  * outcome reset or click cleanup runs. In the background the session ends now
  * with the duration it has, and the next one starts on the next activation.
- * A switch from a tab that is hidden or unfocused takes that path too: its
- * deactivate waits for the switch, so the row can still be active.
+ * A switch from a tab that is hidden or unfocused takes that path too, unless
+ * another tab has focus: its deactivate waits for the switch, so the row can
+ * still be active. Safari reports every client as unfocused, so there only the
+ * tab that switched counts.
  */
-async function splitSession(user: UpsertOrDeactivateSessionPayload, session: Session) {
+async function splitSession(
+  user: UpsertOrDeactivateSessionPayload,
+  session: Session,
+  hasFocusedClient: () => Promise<boolean>,
+) {
   const now = Date.now();
   const wasActive = session.status === SessionStatus._Active;
-  const active = wasActive && user.isFocused !== false;
+  const active =
+    wasActive && (user.isFocused !== false || (!user.isSafari && (await hasFocusedClient())));
   const duration =
     session.accumulatedDuration +
     (wasActive ? timeInSecondsBetweenTimestamps(now, session.lastActivatedTimestamp) : 0);
