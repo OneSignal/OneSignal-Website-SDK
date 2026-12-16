@@ -125,13 +125,17 @@ export class SubscriptionManagerPage extends SubscriptionManagerBase<ContextInte
     return subscriptionState.subscribed && !subscriptionState.optedOut;
   }
 
-  async _updateNotificationTypes(): Promise<void> {
+  /**
+   * @param force Send the update even if no value changed.
+   */
+  async _updateNotificationTypes(force = false): Promise<void> {
     const notificationTypes = await this._getNotificationTypes();
-    await this._updatePushSubscriptionNotificationTypes(notificationTypes);
+    await this._updatePushSubscriptionNotificationTypes(notificationTypes, force);
   }
 
   async _updatePushSubscriptionNotificationTypes(
     notificationTypes: NotificationTypeValue,
+    force = false,
   ): Promise<void> {
     const pushModel = await OneSignal._coreDirector._getPushSubscriptionModel();
     if (!pushModel) {
@@ -140,7 +144,14 @@ export class SubscriptionManagerPage extends SubscriptionManagerBase<ContextInte
     }
 
     pushModel._notification_types = notificationTypes;
-    pushModel.enabled = notificationTypes === NotificationType._Subscribed;
+    // The create request for a local subscription already sends the current values.
+    // The forced change is on the last property, so the update has both new values.
+    pushModel._setProperty(
+      'enabled',
+      notificationTypes === NotificationType._Subscribed,
+      ModelChangeTags._Normal,
+      force && !IDManager._isLocalId(pushModel.id),
+    );
   }
 
   async _getNotificationTypes(): Promise<NotificationTypeValue> {

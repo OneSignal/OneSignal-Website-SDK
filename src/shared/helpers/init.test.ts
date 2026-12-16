@@ -2,8 +2,12 @@ import { APP_ID } from '__test__/constants';
 import TestContext from '__test__/support/environment/TestContext';
 import { TestEnvironment } from '__test__/support/environment/TestEnvironment';
 import { setupSubModelStore } from '__test__/support/environment/TestEnvironmentHelpers';
+import { UpdateSubscriptionOperation } from 'src/core/operations/UpdateSubscriptionOperation';
+import { ModelChangeTags } from 'src/core/types/models';
 import Context from 'src/page/models/Context';
 import { type AppConfig } from 'src/shared/config/types';
+import { IDManager } from 'src/shared/managers/IDManager';
+import { NotificationType } from 'src/shared/subscriptions/constants';
 import {
   afterEach,
   beforeEach,
@@ -190,6 +194,91 @@ describe('sessionInit: auto-resubscribe', () => {
 
     expect(registerForPush).not.toHaveBeenCalled();
     expect(localStorage.getItem('os_optedOut')).toBeNull();
+  });
+});
+
+describe('sessionInit: subscription update after the IndexedDB breaker trips', () => {
+  let enqueueSpy: MockInstance;
+  const updateOps = () =>
+    enqueueSpy.mock.calls
+      .map(([op]) => op)
+      .filter((op) => op instanceof UpdateSubscriptionOperation);
+
+  beforeEach(() => {
+    localStorage.clear();
+    TestEnvironment.initialize({ permission: 'granted' });
+    OneSignal.config!.userConfig.notifyButton = { enable: false };
+    vi.spyOn(OneSignal._context._serviceWorkerManager, '_installWorker').mockResolvedValue(
+      undefined,
+    );
+    enqueueSpy = vi.spyOn(OneSignal._coreDirector._operationRepo, '_enqueue');
+  });
+
+  afterEach(() => {
+    vi.mocked(clientModule.isReadwriteWedged).mockReturnValue(false);
+  });
+
+  test('sends the opt-in again when the stored model already matches', async () => {
+    await setupSubModelStore();
+    localStorage.setItem('os_optedOut', 'false');
+    vi.mocked(clientModule.isReadwriteWedged).mockReturnValue(true);
+
+    await InitHelper.internalInit();
+
+    expect(updateOps()).toHaveLength(1);
+    expect(updateOps()[0]).toMatchObject({
+      enabled: true,
+      notification_types: NotificationType._Subscribed,
+    });
+  });
+
+  test('sends the opt-out again when the stored model already matches', async () => {
+    const pushModel = await setupSubModelStore();
+    pushModel._setProperty('enabled', false, ModelChangeTags._NoPropogate);
+    pushModel._setProperty(
+      'notification_types',
+      NotificationType._UserOptedOut,
+      ModelChangeTags._NoPropogate,
+    );
+    localStorage.setItem('os_optedOut', 'true');
+    vi.mocked(clientModule.isReadwriteWedged).mockReturnValue(true);
+
+    await InitHelper.internalInit();
+
+    expect(updateOps()).toHaveLength(1);
+    expect(updateOps()[0]).toMatchObject({
+      enabled: false,
+      notification_types: NotificationType._UserOptedOut,
+    });
+  });
+
+  test('sends nothing when the breaker did not trip', async () => {
+    await setupSubModelStore();
+    localStorage.setItem('os_optedOut', 'false');
+
+    await InitHelper.internalInit();
+
+    expect(updateOps()).toHaveLength(0);
+  });
+
+  test('sends nothing while the opt-out is unknown', async () => {
+    await setupSubModelStore();
+    await db.put('Options', { key: 'optedOut', value: true });
+    vi.mocked(clientModule.isReadwriteWedged).mockReturnValue(true);
+
+    await InitHelper.internalInit();
+
+    expect(updateOps()).toHaveLength(0);
+  });
+
+  test('sends nothing for a subscription with a local id', async () => {
+    await setupSubModelStore({ id: IDManager._createLocalId() });
+    localStorage.setItem('os_optedOut', 'false');
+    vi.mocked(clientModule.isReadwriteWedged).mockReturnValue(true);
+
+    await InitHelper.internalInit();
+
+    expect(updateOps()).toHaveLength(0);
   });
 });
 
