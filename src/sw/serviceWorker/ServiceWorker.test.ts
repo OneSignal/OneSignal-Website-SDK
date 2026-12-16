@@ -2784,6 +2784,55 @@ describe('ServiceWorker', () => {
           vi.useRealTimers();
         });
 
+        test('a login that resolves to an existing user after the tab hid ends the session now and starts the next one on the next activation', async () => {
+          vi.useFakeTimers({ toFake: ['Date'] });
+          const switchedAt = Date.now();
+          await db.put('Sessions', apiSession({ externalId: undefined }));
+
+          await switchTo({ externalId: 'user-a', onesignalId: 'local-user', isFocused: true });
+          await switchTo({ externalId: 'user-a', onesignalId: OTHER_ID, isFocused: false });
+
+          expect(await queued()).toEqual([
+            expect.objectContaining({
+              kind: 'update',
+              sessionId: 's1',
+              onesignalId: ONESIGNAL_ID,
+              durationSeconds: 60,
+              endTime: switchedAt,
+            }),
+          ]);
+          const next = await current();
+          expect(next.sessionId).not.toBe('s1');
+          expect(next).toMatchObject({
+            onesignalId: OTHER_ID,
+            status: SessionStatus._Inactive,
+            lastDeactivatedTimestamp: switchedAt,
+            isSplitPending: true,
+            accumulatedDuration: 0,
+          });
+
+          vi.setSystemTime(switchedAt + 5_000);
+          await upsertSession({ ...page, externalId: 'user-a', onesignalId: OTHER_ID });
+
+          expect((await queued())[1]).toMatchObject({
+            kind: 'create',
+            sessionId: next.sessionId,
+            onesignalId: OTHER_ID,
+            startTime: switchedAt + 5_000,
+          });
+          vi.useRealTimers();
+        });
+
+        test('a replay of the first switch message, with the local id, does not split', async () => {
+          await db.put('Sessions', apiSession({ externalId: undefined }));
+
+          await switchTo({ externalId: 'user-a', onesignalId: 'local-user' });
+          await switchTo({ externalId: 'user-a', onesignalId: 'local-user' });
+
+          expect(await current()).toMatchObject({ sessionId: 's1', onesignalId: ONESIGNAL_ID });
+          expect(await queued()).toEqual([]);
+        });
+
         test('a focused split ends the session at the switch and starts the next one for the new user', async () => {
           vi.useFakeTimers({ toFake: ['Date'] });
           const switchedAt = Date.now();

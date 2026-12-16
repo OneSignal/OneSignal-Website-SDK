@@ -251,10 +251,12 @@ export class SessionManager implements ISessionManager {
   private async _notifySWOfUserSwitch(): Promise<void> {
     try {
       const ids = await this._getOneSignalAndSubscriptionIds();
-      this._context._workerMessenger._unicast(
-        WorkerMessengerCommand._SessionUserSwitch,
-        this._sessionPayload(ids, SessionOrigin._UserSwitch),
-      );
+      this._context._workerMessenger._unicast(WorkerMessengerCommand._SessionUserSwitch, {
+        ...this._sessionPayload(ids, SessionOrigin._UserSwitch),
+        // A hide during the switch reaches the worker only after the switch,
+        // so the worker cannot tell from the session row.
+        isFocused: document.visibilityState === 'visible' && document.hasFocus(),
+      });
     } catch (e) {
       Log._debug('User switch: no session update', e);
     }
