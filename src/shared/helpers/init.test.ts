@@ -1,4 +1,4 @@
-import { APP_ID } from '__test__/constants';
+import { APP_ID, PUSH_TOKEN } from '__test__/constants';
 import TestContext from '__test__/support/environment/TestContext';
 import { TestEnvironment } from '__test__/support/environment/TestEnvironment';
 import { setupSubModelStore } from '__test__/support/environment/TestEnvironmentHelpers';
@@ -197,7 +197,7 @@ describe('sessionInit: auto-resubscribe', () => {
   });
 });
 
-describe('sessionInit: subscription update after the IndexedDB breaker trips', () => {
+describe('sessionInit: push subscription update', () => {
   let enqueueSpy: MockInstance;
   const updateOps = () =>
     enqueueSpy.mock.calls
@@ -252,9 +252,55 @@ describe('sessionInit: subscription update after the IndexedDB breaker trips', (
     });
   });
 
-  test('sends nothing when the breaker did not trip', async () => {
+  test('sends nothing when the breaker did not trip and the stored model matches', async () => {
     await setupSubModelStore();
     localStorage.setItem('os_optedOut', 'false');
+
+    await InitHelper.internalInit();
+
+    expect(updateOps()).toHaveLength(0);
+  });
+
+  test('sends an out-of-date opt-out as 1 update when the breaker did not trip', async () => {
+    await setupSubModelStore();
+    localStorage.setItem('os_optedOut', 'true');
+
+    await InitHelper.internalInit();
+
+    expect(updateOps()).toHaveLength(1);
+    expect(updateOps()[0]).toMatchObject({
+      enabled: false,
+      notification_types: NotificationType._UserOptedOut,
+    });
+  });
+
+  test('sends an out-of-date opt-in as 1 update while the breaker is tripped', async () => {
+    const pushModel = await setupSubModelStore();
+    pushModel._setProperty('enabled', false, ModelChangeTags._NoPropogate);
+    pushModel._setProperty(
+      'notification_types',
+      NotificationType._UserOptedOut,
+      ModelChangeTags._NoPropogate,
+    );
+    localStorage.setItem('os_optedOut', 'false');
+    vi.mocked(clientModule.isReadwriteWedged).mockReturnValue(true);
+
+    await InitHelper.internalInit();
+
+    expect(updateOps()).toHaveLength(1);
+    expect(updateOps()[0]).toMatchObject({
+      enabled: true,
+      notification_types: NotificationType._Subscribed,
+    });
+  });
+
+  test('sends nothing when permission is not granted', async () => {
+    await setupSubModelStore();
+    localStorage.setItem('os_optedOut', 'false');
+    vi.mocked(clientModule.isReadwriteWedged).mockReturnValue(true);
+    vi.spyOn(OneSignal._context._permissionManager, '_getPermissionStatus').mockResolvedValue(
+      'default',
+    );
 
     await InitHelper.internalInit();
 
@@ -384,5 +430,42 @@ describe('initSaveState: App ID migration', () => {
     expect((await db.get('Ids', 'appId'))?.id).toBe(OLD_APP_ID);
     expect((await db.get('Ids', 'registrationId'))?.id).toBe('old-reg-token');
     expect((await db.get('Ids', 'userId'))?.id).toBe('old-user-id');
+  });
+});
+
+// Keep last: the circuit breaker stays tripped for the rest of the file.
+test('sessionInit: sends the opt-in again after the real breaker trips', async () => {
+  localStorage.clear();
+  TestEnvironment.initialize({ permission: 'granted' });
+  OneSignal.config!.userConfig.notifyButton = { enable: false };
+  vi.spyOn(OneSignal._context._serviceWorkerManager, '_installWorker').mockResolvedValue(undefined);
+  const enqueueSpy = vi.spyOn(OneSignal._coreDirector._operationRepo, '_enqueue');
+  await setupSubModelStore({ token: PUSH_TOKEN });
+  localStorage.setItem('os_optedOut', 'false');
+
+  const actual = await vi.importActual<typeof import('../database/client')>('../database/client');
+  vi.mocked(clientModule.isReadwriteWedged).mockImplementation(actual.isReadwriteWedged);
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const _db = await actual.getDb();
+  vi.spyOn(_db, 'put').mockImplementation(() => new Promise(() => {}));
+  const stalledWrite = db.put('Options', { key: 'pageTitle', value: 'title' });
+  await vi.advanceTimersByTimeAsync(2000);
+  await stalledWrite;
+  vi.useRealTimers();
+  expect(clientModule.isReadwriteWedged()).toBe(true);
+  // The stored last push token reads as empty now, so only the browser's token finds the model.
+  vi.spyOn(OneSignal._context._serviceWorkerManager, '_getRegistration').mockResolvedValue({
+    pushManager: { getSubscription: () => Promise.resolve({ endpoint: PUSH_TOKEN }) },
+  } as unknown as ServiceWorkerRegistration);
+
+  await InitHelper.internalInit();
+
+  const updateOps = enqueueSpy.mock.calls
+    .map(([op]) => op)
+    .filter((op) => op instanceof UpdateSubscriptionOperation);
+  expect(updateOps).toHaveLength(1);
+  expect(updateOps[0]).toMatchObject({
+    enabled: true,
+    notification_types: NotificationType._Subscribed,
   });
 });

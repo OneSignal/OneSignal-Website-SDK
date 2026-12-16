@@ -143,14 +143,16 @@ export class SubscriptionManagerPage extends SubscriptionManagerBase<ContextInte
       return;
     }
 
-    pushModel._notification_types = notificationTypes;
-    // The create request for a local subscription already sends the current values.
-    // The forced change is on the last property, so the update has both new values.
+    const enabled = notificationTypes === NotificationType._Subscribed;
+    const enabledChanged = pushModel.enabled !== enabled;
+    // Save enabled with no operation, so the notification_types change queues 1 update
+    // with both values. The create request for a local subscription already sends them.
+    pushModel._setProperty('enabled', enabled, ModelChangeTags._NoPropogate);
     pushModel._setProperty(
-      'enabled',
-      notificationTypes === NotificationType._Subscribed,
+      'notification_types',
+      notificationTypes,
       ModelChangeTags._Normal,
-      force && !IDManager._isLocalId(pushModel.id),
+      enabledChanged || (force && !IDManager._isLocalId(pushModel.id)),
     );
   }
 

@@ -85,11 +85,15 @@ async function sessionInit(): Promise<void> {
   await setSubscription(subscription);
   await handleAutoResubscribe(optedOut);
   // After the breaker trips, the SDK drops IndexedDB writes, which can lose a queued
-  // subscription update. The stored model can then match the user's choice while the
-  // server does not, so send the current values. An unknown opt-out reads as opted in,
-  // so skip it, as handleAutoResubscribe does.
-  if (isReadwriteWedged() && optedOut != null) {
-    await OneSignal._context._subscriptionManager._updateNotificationTypes(true);
+  // opt-in or opt-out update. A later load sends it if the stored model is out of date.
+  // While wedged, the model can match the user's choice while the server does not, so
+  // send the values even if none changed. An unknown opt-out reads as opted in, so skip
+  // it, as handleAutoResubscribe does. Permission changes have their own update.
+  if (
+    optedOut != null &&
+    (await OneSignal._context._permissionManager._getPermissionStatus()) === 'granted'
+  ) {
+    await OneSignal._context._subscriptionManager._updateNotificationTypes(isReadwriteWedged());
   }
 
   const isSubscribed = await OneSignal._context._subscriptionManager._isPushNotificationsEnabled();
