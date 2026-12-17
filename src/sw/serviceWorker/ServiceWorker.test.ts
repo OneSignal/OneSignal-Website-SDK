@@ -2866,6 +2866,23 @@ describe('ServiceWorker', () => {
           },
         );
 
+        test('a deactivate after a background split ends the row without a session_time for the new user', async () => {
+          setUpdateUserResponse({ onesignalId: OTHER_ID });
+          await db.put('Sessions', apiSession());
+          await switchTo({ externalId: 'user-b', onesignalId: OTHER_ID, isFocused: false });
+          let finalize!: () => Promise<void>;
+          vi.mocked(cancelableTimeout).mockImplementationOnce((callback) => {
+            finalize = callback;
+            return { promise: Promise.resolve(), cancel: vi.fn() };
+          });
+
+          await deactivateSession({ ...page, externalId: 'user-b', onesignalId: OTHER_ID });
+          await finalize();
+
+          expect(await getCurrentSession()).toBeNull();
+          expect(updateUserFn).not.toHaveBeenCalled();
+        });
+
         test('a replay of the first switch message, with the local id, does not split', async () => {
           await db.put('Sessions', apiSession({ externalId: undefined }));
 
@@ -3042,6 +3059,46 @@ describe('ServiceWorker', () => {
           expect(await queued()).toEqual([
             expect.objectContaining({ kind: 'create', onesignalId: OTHER_ID }),
           ]);
+        });
+
+        test.each([
+          ['keeps the split active when another tab answers that it has focus', true],
+          ['takes the background split when no tab answers that it has focus', false],
+        ])('on Safari, a switch from an unfocused tab %s', async (_, otherFocused) => {
+          await db.put('Sessions', apiSession());
+          matchAllFn.mockResolvedValueOnce([unfocusedClient, mockClient]);
+          const postMessage = vi
+            .spyOn(mockClient, 'postMessage')
+            .mockImplementation(({ command, payload }) => {
+              if (!otherFocused || command !== WorkerMessengerCommand._AreYouVisible) return;
+              void dispatchEvent(
+                new ExtendableMessageEvent('message', {
+                  command: WorkerMessengerCommand._AreYouVisibleResponse,
+                  payload: { focused: true, timestamp: payload.timestamp },
+                }),
+              );
+            });
+
+          await dispatchEvent(
+            new ExtendableMessageEvent('message', {
+              command: WorkerMessengerCommand._SessionUserSwitch,
+              payload: {
+                ...page,
+                isSafari: true,
+                isFocused: false,
+                sessionOrigin: SessionOrigin._UserSwitch,
+                externalId: 'user-b',
+                onesignalId: OTHER_ID,
+              } satisfies UpsertOrDeactivateSessionPayload,
+            }),
+          );
+
+          await vi.waitFor(async () => expect((await current()).externalId).toBe('user-b'));
+          expect(await current()).toMatchObject({
+            status: otherFocused ? SessionStatus._Active : SessionStatus._Inactive,
+            isSplitPending: !otherFocused,
+          });
+          postMessage.mockRestore();
         });
 
         test('the worker handles the switch message', async () => {

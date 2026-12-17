@@ -313,8 +313,7 @@ function hasExpired(session: Session, { sessionThreshold }: UpsertOrDeactivateSe
  * with the duration it has, and the next one starts on the next activation.
  * A switch from a tab that is hidden or unfocused takes that path too, unless
  * another tab has focus: its deactivate waits for the switch, so the row can
- * still be active. Safari reports every client as unfocused, so there only the
- * tab that switched counts.
+ * still be active, and a tab that already has focus sends no activation.
  */
 async function splitSession(
   user: UpsertOrDeactivateSessionPayload,
@@ -323,8 +322,7 @@ async function splitSession(
 ) {
   const now = Date.now();
   const wasActive = session.status === SessionStatus._Active;
-  const active =
-    wasActive && (user.isFocused !== false || (!user.isSafari && (await hasFocusedClient())));
+  const active = wasActive && (user.isFocused !== false || (await hasFocusedClient()));
   const duration =
     session.accumulatedDuration +
     (wasActive ? timeInSecondsBetweenTimestamps(now, session.lastActivatedTimestamp) : 0);
@@ -561,9 +559,11 @@ async function finalizeSession(
   // The backend derives session_time and the duration outcome from a Sessions API
   // session. One whose create never queued is unknown to it, so the legacy
   // request reports it, unless the page's IDs are still local too.
+  // A pending split already ended its time on the API, and the next session never started.
   const reportedToApi =
-    session.usesSessionsApi &&
-    (!isCreateHeld(session) || hasLocalId(options.onesignalId, options.subscriptionId));
+    session.isSplitPending ||
+    (session.usesSessionsApi &&
+      (!isCreateHeld(session) || hasLocalId(options.onesignalId, options.subscriptionId)));
   if (sendOnFocusEnabled && !reportedToApi) {
     Log._debug(`on_focus duration: ${session.accumulatedDuration}s`);
     const attribution = await getConfigAttribution(outcomesConfig);
