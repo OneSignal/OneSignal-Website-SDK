@@ -326,12 +326,27 @@ describe('sessionInit: push subscription update', () => {
 
     expect(updateOps()).toHaveLength(0);
   });
+
+  test('sends nothing for a subscription with no token', async () => {
+    const pushModel = await setupSubModelStore({ token: '' });
+    pushModel._setProperty('notification_types', undefined, ModelChangeTags._NoPropogate);
+    localStorage.setItem('os_optedOut', 'false');
+
+    await InitHelper.internalInit();
+
+    expect(updateOps()).toHaveLength(0);
+    expect(pushModel._notification_types).toBeUndefined();
+  });
 });
 
 /** initSaveState – App ID migration */
 describe('initSaveState: App ID migration', () => {
   const OLD_APP_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
   const NEW_APP_ID = APP_ID; // the default test app id used in TestEnvironment
+
+  afterEach(() => {
+    vi.mocked(clientModule.isReadwriteWedged).mockReturnValue(false);
+  });
 
   async function seedStaleState() {
     await db.put('Ids', { type: 'appId', id: OLD_APP_ID });
@@ -420,16 +435,36 @@ describe('initSaveState: App ID migration', () => {
   });
 
   test('defers App ID commit when readwrite breaker is tripped', async () => {
+    await setupSubModelStore({ token: PUSH_TOKEN });
     await seedStaleState();
     await db.put('Ids', { type: 'userId', id: 'old-user-id' });
+    // initSaveState clears the last push token, so only the browser's token finds the model.
+    vi.spyOn(OneSignal._context._serviceWorkerManager, '_getRegistration').mockResolvedValue({
+      pushManager: { getSubscription: () => Promise.resolve({ endpoint: PUSH_TOKEN }) },
+    } as unknown as ServiceWorkerRegistration);
+    localStorage.setItem('os_optedOut', 'false');
+    OneSignal.config!.userConfig.notifyButton = { enable: false };
+    vi.spyOn(OneSignal._context._serviceWorkerManager, '_installWorker').mockResolvedValue(
+      undefined,
+    );
+    vi.spyOn(OneSignal._context._permissionManager, '_getPermissionStatus').mockResolvedValue(
+      'granted',
+    );
+    const enqueueSpy = vi.spyOn(OneSignal._coreDirector._operationRepo, '_enqueue');
 
-    vi.mocked(clientModule.isReadwriteWedged).mockReturnValueOnce(true);
+    vi.mocked(clientModule.isReadwriteWedged).mockReturnValue(true);
 
-    await InitHelper.initSaveState();
+    const appStateReady = await InitHelper.initSaveState();
+    await InitHelper.internalInit(appStateReady);
 
+    expect(appStateReady).toBe(false);
     expect((await db.get('Ids', 'appId'))?.id).toBe(OLD_APP_ID);
     expect((await db.get('Ids', 'registrationId'))?.id).toBe('old-reg-token');
     expect((await db.get('Ids', 'userId'))?.id).toBe('old-user-id');
+    const updateOps = enqueueSpy.mock.calls
+      .map(([op]) => op)
+      .filter((op) => op instanceof UpdateSubscriptionOperation);
+    expect(updateOps).toHaveLength(0);
   });
 });
 
