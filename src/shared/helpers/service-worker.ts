@@ -256,7 +256,7 @@ function hasLocalId(...ids: (string | undefined)[]): boolean {
  */
 export async function switchSessionUser(
   options: UpsertOrDeactivateSessionPayload,
-  hasFocusedClient: () => Promise<boolean>,
+  hasFocusedClient: (isSafari?: boolean) => Promise<boolean>,
 ): Promise<void> {
   // A split ends a session whose create may have just gone out.
   if (await serializeSessionRefresh(() => moveOrSplitSession(options, hasFocusedClient))) {
@@ -266,7 +266,7 @@ export async function switchSessionUser(
 
 async function moveOrSplitSession(
   user: UpsertOrDeactivateSessionPayload,
-  hasFocusedClient: () => Promise<boolean>,
+  hasFocusedClient: (isSafari?: boolean) => Promise<boolean>,
 ): Promise<boolean> {
   const session = await getCurrentSession();
   if (!session?.usesSessionsApi || !session.sessionId || hasExpired(session, user)) return false;
@@ -318,11 +318,11 @@ function hasExpired(session: Session, { sessionThreshold }: UpsertOrDeactivateSe
 async function splitSession(
   user: UpsertOrDeactivateSessionPayload,
   session: Session,
-  hasFocusedClient: () => Promise<boolean>,
+  hasFocusedClient: (isSafari?: boolean) => Promise<boolean>,
 ) {
   const now = Date.now();
   const wasActive = session.status === SessionStatus._Active;
-  const active = wasActive && (user.isFocused !== false || (await hasFocusedClient()));
+  const active = wasActive && (user.isFocused !== false || (await hasFocusedClient(user.isSafari)));
   const duration =
     session.accumulatedDuration +
     (wasActive ? timeInSecondsBetweenTimestamps(now, session.lastActivatedTimestamp) : 0);

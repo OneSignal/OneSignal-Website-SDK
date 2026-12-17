@@ -135,9 +135,9 @@ export function run() {
           seq: ++userSwitchSeq,
         };
         event.waitUntil(
-          switchSessionUser(payload as UpsertOrDeactivateSessionPayload, () =>
-            hasFocusedClient((payload as UpsertOrDeactivateSessionPayload).isSafari),
-          ).catch((e) => Log._error('[SW] session user switch failed', e)),
+          switchSessionUser(payload as UpsertOrDeactivateSessionPayload, hasFocusedClient).catch(
+            (e) => Log._error('[SW] session user switch failed', e),
+          ),
         );
         break;
       default:
@@ -436,7 +436,7 @@ async function getWindowClients(): Promise<ReadonlyArray<WindowClient>> {
 const focusPolls = new Map<number, (focused: boolean) => void>();
 
 /** Safari reports every client as unfocused, so there each page is asked. */
-async function hasFocusedClient(isSafari: boolean | undefined): Promise<boolean> {
+async function hasFocusedClient(isSafari?: boolean): Promise<boolean> {
   const clients = await getWindowClients();
   if (!isSafari) return clients.some((c) => c.focused);
   const timestamp = Date.now();
@@ -470,8 +470,7 @@ async function updateSessionBasedOnHasActive(
   // The refresh used a payload from before the switch, so it may have started
   // the session for the previous user. A switch for the user it follows is a no-op.
   if (lastUserSwitch && lastUserSwitch.seq > userSwitchSeqAtMessage) {
-    const { payload } = lastUserSwitch;
-    await switchSessionUser(payload, () => hasFocusedClient(payload.isSafari));
+    await switchSessionUser(lastUserSwitch.payload, hasFocusedClient);
   }
 }
 
