@@ -223,9 +223,9 @@ export default class OneSignal {
         void triggerNotificationPermissionChanged();
       });
 
-      await initSaveState();
+      const appStateReady = await initSaveState();
       await saveInitOptions();
-      await internalInit();
+      await internalInit(appStateReady);
     }
 
     if (document.readyState === 'complete' || document.readyState === 'interactive') await __init();

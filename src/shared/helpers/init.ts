@@ -18,7 +18,10 @@ import { incrementPageViewCount } from './pageview';
 import { triggerNotificationPermissionChanged } from './permissions';
 import { registerForPush } from './subscription';
 
-export async function internalInit() {
+/**
+ * @param appStateReady False if initSaveState could not clear the previous app's state.
+ */
+export async function internalInit(appStateReady = true) {
   Log._debug('internalInit()');
 
   // Always check for an updated service worker
@@ -35,28 +38,28 @@ export async function internalInit() {
   incrementPageViewCount();
 
   if (document.visibilityState !== 'visible') {
-    postponeSessionInitUntilPageIsInFocus();
+    postponeSessionInitUntilPageIsInFocus(appStateReady);
     return;
   }
 
-  await sessionInit();
+  await sessionInit(appStateReady);
 }
 
-function postponeSessionInitUntilPageIsInFocus(): void {
+function postponeSessionInitUntilPageIsInFocus(appStateReady: boolean): void {
   once(
     document,
     'visibilitychange',
     (_: unknown, destroyEventListener: () => void) => {
       if (document.visibilityState === 'visible') {
         destroyEventListener();
-        void sessionInit();
+        void sessionInit(appStateReady);
       }
     },
     true,
   );
 }
 
-async function sessionInit(): Promise<void> {
+async function sessionInit(appStateReady: boolean): Promise<void> {
   Log._debug('sessionInit()');
 
   if (OneSignal._sessionInitAlreadyRunning) {
@@ -84,6 +87,21 @@ async function sessionInit(): Promise<void> {
 
   await setSubscription(subscription);
   await handleAutoResubscribe(optedOut);
+  // After the breaker trips, the SDK drops IndexedDB writes, which can lose a queued
+  // opt-in or opt-out update. A later load sends it if the stored model is out of date.
+  // While wedged, the model can match the user's choice while the server does not, so
+  // send the values even if none changed. An unknown opt-out reads as opted in, so skip
+  // it, as handleAutoResubscribe does. Permission changes have their own update.
+  // A model with no token, such as the placeholder from login, would send enabled false.
+  // If the app ID changed and the reset did not finish, the model is from the previous app.
+  if (
+    appStateReady &&
+    optedOut != null &&
+    (await OneSignal._context._permissionManager._getPermissionStatus()) === 'granted' &&
+    (await OneSignal._coreDirector._getPushSubscriptionModel())?.token
+  ) {
+    await OneSignal._context._subscriptionManager._updateNotificationTypes(isReadwriteWedged());
+  }
 
   const isSubscribed = await OneSignal._context._subscriptionManager._isPushNotificationsEnabled();
   // saves isSubscribed to IndexedDb. used for require user interaction functionality
@@ -345,7 +363,10 @@ export async function saveInitOptions() {
   return Promise.all(opPromises);
 }
 
-export async function initSaveState(overridingPageTitle?: string) {
+/**
+ * @returns False if the app ID changed and the SDK could not clear the previous app's state.
+ */
+export async function initSaveState(overridingPageTitle?: string): Promise<boolean> {
   const appId = getAppId();
   const config: AppConfig = OneSignal.config!;
 
@@ -361,7 +382,7 @@ export async function initSaveState(overridingPageTitle?: string) {
     // `previousAppId !== appId` gate above would keep us out of this branch
     // on later loads — leaving the stale values permanent. Skipping the
     // appId commit instead lets a future non-wedged load complete the reset.
-    if (isReadwriteWedged()) return;
+    if (isReadwriteWedged()) return false;
     await db.put('Ids', { type: 'registrationId', id: null });
     await db.put('Ids', { type: 'userId', id: null });
     OneSignal._coreDirector._subscriptionModelStore._clear(ModelChangeTags._Hydrate);
@@ -374,6 +395,7 @@ export async function initSaveState(overridingPageTitle?: string) {
   Log._info(`Set pageTitle to be '${pageTitle}'.`);
   // The worker reads this key only while the inline images flag is on there.
   await db.put('Options', { key: 'defaultIcon', value: config.defaultIconUrl ?? null });
+  return true;
 }
 
 async function handleAutoResubscribe(isOptedOut: boolean | null | undefined) {
