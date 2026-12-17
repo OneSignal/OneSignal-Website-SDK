@@ -64,7 +64,7 @@
     "vite": "npm:@voidzero-dev/vite-plus-core@1.5.1"
   },
   "config": {
-    "sdkVersion": "160901"
+    "sdkVersion": "160902"
   },
   "size-limit": [
     {
