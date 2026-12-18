@@ -1,10 +1,12 @@
 import type { TagsObjectForApi, TagsObjectWithBoolean } from 'src/page/tags/types';
 import type { ContextInterface } from 'src/shared/context/types';
 import { isConsentRequiredButNotGiven } from 'src/shared/database/config';
+import { needsNewSafariLegacyGrant } from 'src/shared/environment/detect';
 import {
   ChannelCaptureError,
   ExistingChannelError,
   PermissionBlockedError,
+  PushNotSupportedError,
 } from 'src/shared/errors/common';
 import { InvalidChannelInputField } from 'src/shared/errors/constants';
 import { delay } from 'src/shared/helpers/general';
@@ -79,6 +81,11 @@ export class SlidedownManager {
 
       if (permissionDenied) {
         Log._info(PermissionBlockedError);
+        return false;
+      }
+
+      if (needsNewSafariLegacyGrant()) {
+        Log._info(PushNotSupportedError);
         return false;
       }
     } else {
