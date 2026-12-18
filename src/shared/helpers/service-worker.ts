@@ -247,25 +247,43 @@ function hasLocalId(...ids: (string | undefined)[]): boolean {
  * Moves the session to the user who logged in or out. A held create moves with
  * the session and keeps its start time. An anonymous session whose create went
  * out stays on that user, so a login adds no session; the external ID is kept
- * so a later switch splits. A logged-in user's session splits, even while its
- * create waits for server IDs: the worker never gets that user's, so that part
- * is not reported rather than counted for the next user. A session past the
- * threshold is left for the next upsert to end.
+ * so a later switch splits. If that login resolves to another user instead,
+ * the session splits once the server IDs arrive, so its time after the switch
+ * is not reported for the abandoned anonymous user. A logged-in user's session splits,
+ * even while its create waits for server IDs: the worker never gets that
+ * user's, so that part is not reported rather than counted for the next user.
+ * A session past the threshold is left for the next upsert to end.
  */
-export async function switchSessionUser(options: UpsertOrDeactivateSessionPayload): Promise<void> {
+export async function switchSessionUser(
+  options: UpsertOrDeactivateSessionPayload,
+  hasFocusedClient: (isSafari?: boolean) => Promise<boolean>,
+): Promise<void> {
   // A split ends a session whose create may have just gone out.
-  if (await serializeSessionRefresh(() => moveOrSplitSession(options))) {
+  if (await serializeSessionRefresh(() => moveOrSplitSession(options, hasFocusedClient))) {
     await drainSessionRequests(true);
   }
 }
 
-async function moveOrSplitSession(user: UpsertOrDeactivateSessionPayload): Promise<boolean> {
+async function moveOrSplitSession(
+  user: UpsertOrDeactivateSessionPayload,
+  hasFocusedClient: (isSafari?: boolean) => Promise<boolean>,
+): Promise<boolean> {
   const session = await getCurrentSession();
   if (!session?.usesSessionsApi || !session.sessionId || hasExpired(session, user)) return false;
   // Sent again once the switch finishes, with the server IDs.
-  if (session.externalId === user.externalId) return releaseHeldCreate(user, session, false);
+  if (session.externalId === user.externalId) {
+    // Only a login whose identify fails, by a conflict or otherwise, creates a
+    // user and so replaces one server user ID with another.
+    return !isCreateHeld(session) &&
+      !hasLocalId(user.onesignalId) &&
+      session.onesignalId !== user.onesignalId
+      ? splitSession(user, session, hasFocusedClient)
+      : releaseHeldCreate(user, session, false);
+  }
 
-  if (session.externalId && !session.isCreateHeld) return splitSession(user, session);
+  if (session.externalId && !session.isCreateHeld) {
+    return splitSession(user, session, hasFocusedClient);
+  }
 
   if (isCreateHeld(session)) {
     session.onesignalId = user.onesignalId;
@@ -293,14 +311,22 @@ function hasExpired(session: Session, { sessionThreshold }: UpsertOrDeactivateSe
  * session, its start time and the legacy reporting go on, so no on_session,
  * outcome reset or click cleanup runs. In the background the session ends now
  * with the duration it has, and the next one starts on the next activation.
+ * A switch from a tab that is hidden or unfocused takes that path too, unless
+ * another tab has focus: its deactivate waits for the switch, so the row can
+ * still be active, and a tab that already has focus sends no activation.
  */
-async function splitSession(user: UpsertOrDeactivateSessionPayload, session: Session) {
+async function splitSession(
+  user: UpsertOrDeactivateSessionPayload,
+  session: Session,
+  hasFocusedClient: (isSafari?: boolean) => Promise<boolean>,
+) {
   const now = Date.now();
-  const active = session.status === SessionStatus._Active;
+  const wasActive = session.status === SessionStatus._Active;
+  const active = wasActive && (user.isFocused !== false || (await hasFocusedClient(user.isSafari)));
   const duration =
     session.accumulatedDuration +
-    (active ? timeInSecondsBetweenTimestamps(now, session.lastActivatedTimestamp) : 0);
-  const endTime = active ? now : (session.lastDeactivatedTimestamp ?? now);
+    (wasActive ? timeInSecondsBetweenTimestamps(now, session.lastActivatedTimestamp) : 0);
+  const endTime = wasActive ? now : (session.lastDeactivatedTimestamp ?? now);
   const endQueued = await enqueueDurationUpdate(
     user,
     { ...session, accumulatedDuration: duration },
@@ -317,8 +343,12 @@ async function splitSession(user: UpsertOrDeactivateSessionPayload, session: Ses
     sessionsApiStartTimestamp: now,
     accumulatedDuration: 0,
     checkpointedDuration: undefined,
-    lastActivatedTimestamp: active ? now : session.lastActivatedTimestamp,
+    lastActivatedTimestamp: wasActive ? now : session.lastActivatedTimestamp,
   } satisfies Partial<Session>);
+  if (wasActive && !active) {
+    session.status = SessionStatus._Inactive;
+    session.lastDeactivatedTimestamp = now;
+  }
   const createQueued = await releaseHeldCreate(user, session, false);
   if (!createQueued) await db.put('Sessions', session);
   return endQueued || createQueued;
@@ -529,9 +559,11 @@ async function finalizeSession(
   // The backend derives session_time and the duration outcome from a Sessions API
   // session. One whose create never queued is unknown to it, so the legacy
   // request reports it, unless the page's IDs are still local too.
+  // A pending split already ended its time on the API, and the next session never started.
   const reportedToApi =
-    session.usesSessionsApi &&
-    (!isCreateHeld(session) || hasLocalId(options.onesignalId, options.subscriptionId));
+    session.isSplitPending ||
+    (session.usesSessionsApi &&
+      (!isCreateHeld(session) || hasLocalId(options.onesignalId, options.subscriptionId)));
   if (sendOnFocusEnabled && !reportedToApi) {
     Log._debug(`on_focus duration: ${session.accumulatedDuration}s`);
     const attribution = await getConfigAttribution(outcomesConfig);

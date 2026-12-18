@@ -492,6 +492,26 @@ describe('SessionManager', () => {
       expect(switchMessages()[1][1]).toMatchObject({ onesignalId: ONESIGNAL_ID });
     });
 
+    test.each<[string, DocumentVisibilityState, boolean, boolean]>([
+      ['visible and focused', 'visible', true, true],
+      ['visible but unfocused', 'visible', false, false],
+      ['hidden', 'hidden', true, false],
+    ])(
+      'tells the worker whether the tab is focused: %s',
+      async (_, visibility, focused, expected) => {
+        vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(visibility);
+        vi.spyOn(document, 'hasFocus').mockReturnValue(focused);
+        updateIdentityModel('onesignal_id', ONESIGNAL_ID);
+
+        await sm._handleUserSwitch();
+
+        expect(switchMessages().map(([, payload]) => payload.isFocused)).toEqual([
+          expected,
+          expected,
+        ]);
+      },
+    );
+
     test('sends nothing without service worker support', async () => {
       supportsServiceWorkersSpy.mockReturnValue(false);
 

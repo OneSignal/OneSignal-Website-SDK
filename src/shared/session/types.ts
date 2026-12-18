@@ -66,6 +66,11 @@ interface BaseSessionPayload {
   outcomesConfig: OutcomesConfig;
   /** Seconds between heartbeats. Unset when sent by an older page SDK. */
   heartbeatInterval?: number;
+  /**
+   * Sent with a user switch: whether the tab that switched is visible and
+   * focused. Unset for other messages and from an older page SDK.
+   */
+  isFocused?: boolean;
 }
 
 /**
