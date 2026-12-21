@@ -7,7 +7,7 @@
 
 # OneSignal Web Push SDK
 
-[OneSignal](https://onesignal.com) is the market leader in customer engagement, powering mobile push, web push, email, and in-app messages.
+[OneSignal](https://onesignal.com) is a customer engagement platform for email, push, SMS, and in-app messages.
 
 This SDK allows your site's visitors to receive push notifications from you. Send visitors custom notification content, target specific users, and send automatically based on triggers.
 
