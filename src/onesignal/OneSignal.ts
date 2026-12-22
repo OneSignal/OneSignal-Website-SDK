@@ -11,6 +11,7 @@ import {
   WrongTypeArgumentError,
 } from 'src/shared/errors/common';
 import { refreshFeatureFlags } from 'src/shared/features/featureFlags';
+import { jwtSuffix } from 'src/shared/helpers/general';
 import {
   errorIfInitAlreadyCalled,
   initSaveState,
@@ -98,7 +99,7 @@ export default class OneSignal {
    * @param jwtToken - The JWT auth token to use when setting the external user ID
    */
   static async login(externalId: string, jwtToken?: string): Promise<void> {
-    logMethodCall('login', { externalId, jwtToken });
+    logMethodCall('login', { externalId, jwtToken: jwtSuffix(jwtToken) });
     if (isConsentRequiredButNotGiven()) return;
 
     if (typeof externalId === 'undefined') {
@@ -136,7 +137,7 @@ export default class OneSignal {
   // Async for the api.json contract that the wrappers are generated from.
   // oxlint-disable-next-line typescript/require-await
   static async updateUserJwt(externalId: string, token: string): Promise<void> {
-    logMethodCall('updateUserJwt', { externalId });
+    logMethodCall('updateUserJwt', { externalId, token: jwtSuffix(token) });
     if (isConsentRequiredButNotGiven()) return;
 
     if (!externalId) {
