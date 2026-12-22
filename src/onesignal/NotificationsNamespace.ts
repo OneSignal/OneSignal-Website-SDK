@@ -1,4 +1,5 @@
 import { getAppState, isConsentRequiredButNotGiven, setAppState } from 'src/shared/database/config';
+import { needsNewSafariLegacyGrant } from 'src/shared/environment/detect';
 import {
   EmptyArgumentError,
   MalformedArgumentError,
@@ -97,8 +98,11 @@ export default class NotificationsNamespace extends EventListenerBase {
     /*
       Push notification support is checked in the initial entry code. If in an unsupported environment, a stubbed empty
       version of the SDK will be loaded instead. This file will only be loaded if push notifications are supported.
+
+      The entry code has no Safari web ID, so it cannot read the legacy Safari grant. That check is only possible
+      after init.
      */
-    return true;
+    return !needsNewSafariLegacyGrant();
   }
 
   /**
