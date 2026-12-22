@@ -461,14 +461,19 @@ describe('OneSignal - No Consent Required', () => {
           loginSpy.mockRestore();
         });
 
-        test('logs the call without the JWT', async () => {
+        test('logs only the last 8 characters of the JWT, and none when there is no JWT', async () => {
           const loginSpy = vi.spyOn(LoginManager, 'login').mockResolvedValue();
+          const jwt = 'header.payload.signature-a1B2c3D4';
 
-          await OneSignal.login(externalId, 'abc.def.ghi');
+          await OneSignal.login(externalId, jwt);
+          await OneSignal.login(externalId);
 
+          expect(debugSpy).toHaveBeenCalledWith(
+            'login({"externalId":"jd-1","jwtToken":"...a1B2c3D4"})',
+          );
           expect(debugSpy).toHaveBeenCalledWith('login({"externalId":"jd-1"})');
-          expect(JSON.stringify(debugSpy.mock.calls)).not.toContain('abc.def.ghi');
-          expect(loginSpy).toHaveBeenCalledWith(externalId, 'abc.def.ghi');
+          expect(JSON.stringify(debugSpy.mock.calls)).not.toContain('signature');
+          expect(loginSpy).toHaveBeenCalledWith(externalId, jwt);
           loginSpy.mockRestore();
         });
 
@@ -1169,6 +1174,15 @@ describe('OneSignal - No Consent Required', () => {
         await expect(OneSignal.updateUserJwt(externalId, 1)).rejects.toThrowError(
           '"token" is the wrong type',
         );
+      });
+
+      test('logs only the last 8 characters of the token', async () => {
+        await OneSignal.updateUserJwt(externalId, 'header.payload.signature-a1B2c3D4');
+
+        expect(debugSpy).toHaveBeenCalledWith(
+          'updateUserJwt({"externalId":"jd-1","token":"...a1B2c3D4"})',
+        );
+        expect(JSON.stringify(debugSpy.mock.calls)).not.toContain('signature');
       });
 
       test('stores the token for any external id and enqueues nothing', async () => {
