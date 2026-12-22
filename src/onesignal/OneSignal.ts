@@ -98,7 +98,7 @@ export default class OneSignal {
    * @param jwtToken - The JWT auth token to use when setting the external user ID
    */
   static async login(externalId: string, jwtToken?: string): Promise<void> {
-    logMethodCall('login', { externalId, jwtToken });
+    logMethodCall('login', { externalId });
     if (isConsentRequiredButNotGiven()) return;
 
     if (typeof externalId === 'undefined') {

@@ -461,6 +461,17 @@ describe('OneSignal - No Consent Required', () => {
           loginSpy.mockRestore();
         });
 
+        test('logs the call without the JWT', async () => {
+          const loginSpy = vi.spyOn(LoginManager, 'login').mockResolvedValue();
+
+          await OneSignal.login(externalId, 'abc.def.ghi');
+
+          expect(debugSpy).toHaveBeenCalledWith('login({"externalId":"jd-1"})');
+          expect(JSON.stringify(debugSpy.mock.calls)).not.toContain('abc.def.ghi');
+          expect(loginSpy).toHaveBeenCalledWith(externalId, 'abc.def.ghi');
+          loginSpy.mockRestore();
+        });
+
         test('can login with a new external id', async () => {
           setTransferSubscriptionResponse();
           let identityData = await getIdentityItem();
