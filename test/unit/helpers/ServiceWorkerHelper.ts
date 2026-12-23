@@ -46,7 +46,7 @@ test("sendOnSessionCallIfNecessary, for push player", async t => {
   );
 
   // 5. Ensure the correct params were sent in the network call.
-  t.is((await onSessionNockPromise.result).request.url, `/api/v1/players/${pushPlayerId}/on_session`);
+  t.is((await onSessionNockPromise.result).request.url, `/players/${pushPlayerId}/on_session`);
   t.deepEqual(
     (await onSessionNockPromise.result).request.body,
     {
@@ -98,7 +98,7 @@ test("sendOnSessionCallIfNecessary, for email player", async t => {
   );
 
   // 5. Ensure the correct params were sent in the network call.
-  t.is((await onSessionNockPromise.result).request.url, `/api/v1/players/${emailPlayerId}/on_session`);
+  t.is((await onSessionNockPromise.result).request.url, `/players/${emailPlayerId}/on_session`);
   t.deepEqual(
     (await onSessionNockPromise.result).request.body,
     {
@@ -145,7 +145,7 @@ test("sendOnSessionCallIfNecessary, for email player", async t => {
   );
 
   // 5. Ensure the correct url and params were sent in the network call.
-  t.is((await onSessionNockPromise.result).request.url, `/api/v1/players/${pushPlayerId}/on_focus`);
+  t.is((await onSessionNockPromise.result).request.url, `/players/${pushPlayerId}/on_focus`);
   t.deepEqual(
     (await onSessionNockPromise.result).request.body,
     {
@@ -187,7 +187,7 @@ test("finalizeSession, for email player", async t => {
   );
 
   // 5. Ensure the correct url and params were sent in the network call.
-  t.is((await onSessionNockPromise.result).request.url, `/api/v1/players/${emailPlayerId}/on_focus`);
+  t.is((await onSessionNockPromise.result).request.url, `/players/${emailPlayerId}/on_focus`);
   t.deepEqual(
     (await onSessionNockPromise.result).request.body,
     {
@@ -237,8 +237,8 @@ test.todo("finalizeSession: cleans up an existing session");
 
 //   // 2. Mock on_session endpoint to give a new player_id
 //   const newPlayerId = Random.getRandomUuid();
-//   nock('https://onesignal.com')
-//     .post("/api/v1/players/${playerId}/on_session")
+//   nock('https://api.onesignal.com')
+//     .post("/players/${playerId}/on_session")
 //     .reply(200, { success: true, id: newPlayerId });
 
 //   // 3. Make on_session call

@@ -80,8 +80,8 @@ async function expectEmailRecordCreationRequest(
   identifierAuthHash: string | undefined | null,
   newCreatedEmailId: string
 ) {
-  nock('https://onesignal.com')
-    .post(`/api/v1/players`)
+  nock('https://api.onesignal.com')
+    .post(`/players`)
     .reply(200, (_uri: string, requestBody: any) => {
       const sameValues: {[key: string]: string | undefined } = {
         app_id: OneSignal.context.appConfig.appId,
@@ -117,8 +117,8 @@ async function expectEmailRecordUpdateRequest(
   identifierAuthHash: string | undefined,
   newUpdatedEmailId: string
 ) {
-  nock('https://onesignal.com')
-    .put(`/api/v1/players/${emailId}`)
+  nock('https://api.onesignal.com')
+    .put(`/players/${emailId}`)
     .reply(200, (_uri: string, requestBody: any) => {
       const sameValues: {[key: string]: string | undefined } = {
         app_id: OneSignal.context.appConfig.appId,
@@ -142,8 +142,8 @@ async function expectPushRecordUpdateRequest(
   newUpdatedPlayerId: string,
   externalUserIdAuth?: string | null
 ) {
-  nock('https://onesignal.com')
-    .put(`/api/v1/players/${pushDevicePlayerId}`)
+  nock('https://api.onesignal.com')
+    .put(`/players/${pushDevicePlayerId}`)
     .reply(200, (_uri: string, requestBody: any) => {
       t.deepEqual(
         requestBody,

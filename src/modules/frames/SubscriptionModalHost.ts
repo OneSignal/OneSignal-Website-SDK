@@ -39,7 +39,7 @@ export default class SubscriptionModalHost implements Disposable {
   async load(): Promise<void> {
     const isPushEnabled = await OneSignal.isPushNotificationsEnabled();
     const notificationPermission = await OneSignal.getNotificationPermission();
-    this.url = SdkEnvironment.getOneSignalApiUrl();
+    this.url = SdkEnvironment.getOneSignalApiUrl(undefined, undefined, true);
     this.url.pathname = 'webPushModal';
     this.url.search = `${MainHelper.getPromptOptionsQueryString()}&id=${this.appId}&httpsPrompt=true&pushEnabled=${isPushEnabled}&permissionBlocked=${(notificationPermission as any) === 'denied'}&promptType=modal`;
     Log.info(`Loading iFrame for HTTPS subscription modal at ${this.url.toString()}`);

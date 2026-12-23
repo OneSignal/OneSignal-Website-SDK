@@ -9,34 +9,34 @@ import Environment from "../../../src/Environment";
 const sinonSandbox: SinonSandbox = sinon.sandbox.create();
 
 function mockGetPlayers(): nock.Scope {
-  return nock('https://onesignal.com')
+  return nock('https://api.onesignal.com')
     .persist()
-    .get(`/api/v1/players`)
+    .get(`/players`)
     .reply(200, { success: true, id: Random.getRandomUuid() });
 }
 
 function mockPostPlayers(): nock.Scope {
-  return nock('https://onesignal.com')
-    .post(`/api/v1/players`)
+  return nock('https://api.onesignal.com')
+    .post(`/players`)
     .reply(200, { success: true, id: Random.getRandomUuid() });
 }
 
 function mockPutPlayers(): nock.Scope {
-  return nock('https://onesignal.com')
-    .put(`/api/v1/players`)
+  return nock('https://api.onesignal.com')
+    .put(`/players`)
     .reply(200, { success: true, id: Random.getRandomUuid() });
 }
 
 function mockDeletePlayers(): nock.Scope {
-  return nock('https://onesignal.com')
-    .delete(`/api/v1/players`)
+  return nock('https://api.onesignal.com')
+    .delete(`/players`)
     .reply(200, { success: true, id: Random.getRandomUuid() });
 }
 
 test.beforeEach(async () => {
   nock.disableNetConnect();
-  nock('https://onesignal.com')
-    .get(`/api/v1/notifications`)
+  nock('https://api.onesignal.com')
+    .get(`/notifications`)
     .reply(200, { success: true, id: Random.getRandomUuid() });
 });
 
@@ -90,9 +90,9 @@ test("OneSignalApiBase.call should add a custom header", async t => {
   const appId = Random.getRandomUuid();
   const playerId = Random.getRandomUuid();
   const promise = new Promise<void>(async resolve => {
-    nock('https://onesignal.com')
-      .get(`/api/v1/players/${playerId}?app_id=${appId}`)
-      // .get(`/api/v1/players/${playerId}?app_id=${appId}`, {
+    nock('https://api.onesignal.com')
+      .get(`/players/${playerId}?app_id=${appId}`)
+      // .get(`/players/${playerId}?app_id=${appId}`, {
       //   reqheaders: {
       //     'SDK-Version': `onesignal/web/${Environment.version()}`
       //   }

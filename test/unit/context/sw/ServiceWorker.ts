@@ -247,8 +247,8 @@ test('onNotificationClicked - notification PUT Before openWindow', async t => {
     callOrder.push("openWindow");
   });
 
-  nock("https://onesignal.com")
-    .put(`/api/v1/notifications/${notificationId}`)
+  nock("https://api.onesignal.com")
+    .put(`/notifications/${notificationId}`)
     .reply(200, (_uri: string, _requestBody: string) => {
       callOrder.push("notificationPut");
       return { success: true };

@@ -41,7 +41,7 @@ export function mockIframeMessaging(sinonSandbox: SinonSandbox) {
 }
 
 export function mockGetIcon() {
-  nock('https://onesignal.com')
+  nock('https://api.onesignal.com')
     .get(/.*icon$/)
     .reply(200, (_uri: string, _requestBody: string) => {
       return { success: true };
