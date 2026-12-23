@@ -64,7 +64,7 @@ test("sendOnSessionUpdateFromPage, makes on_session call for existing email play
   const sessionManager = new SessionManager(OneSignal.context);
   await sessionManager.sendOnSessionUpdateFromPage();
 
-  t.is((await onSessionForEmail.result).request.url, `/api/v1/players/${emailPlayerId}/on_session`);
+  t.is((await onSessionForEmail.result).request.url, `/players/${emailPlayerId}/on_session`);
   t.deepEqual(
     (await onSessionForEmail.result).request.body,
     {

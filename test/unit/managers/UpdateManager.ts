@@ -119,8 +119,8 @@ test("sendOnSessionUpdate triggers on_session for existing subscribed user if ha
 
 //   // 2. Mock on_session endpoint to give a new player_id
 //   const newPlayerId = Random.getRandomUuid();
-//   nock('https://onesignal.com')
-//    .post(`/api/v1/players/${playerId}/on_session`)
+//   nock('https://api.onesignal.com')
+//    .post(`/players/${playerId}/on_session`)
 //    .reply(200, { success: true, id: newPlayerId });
 
 //   // 3. Make on_session call

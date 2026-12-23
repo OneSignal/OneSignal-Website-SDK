@@ -67,18 +67,22 @@ test('getWindowEnv should get custom iFrame window environment', async t => {
 });
 
 test('API URL should be valid for development environment', async t => {
-  t.is(SdkEnvironment.getOneSignalApiUrl(EnvironmentKind.Development).toString(), 'https://localhost:3001/api/v1');
+  t.is(SdkEnvironment.getOneSignalApiUrl(EnvironmentKind.Development).toString(), 'https://localhost:3001/api/v1/');
 });
 
 test('API URL should be valid for staging environment', async t => {
   const browser = await TestEnvironment.stubDomEnvironment();
   browser.changeURL(window, "https://localhost");
-  const expectedUrl = `https://${window.location.host}/api/v1`;
+  const expectedUrl = `https://${window.location.host}/api/v1/`;
   t.is(SdkEnvironment.getOneSignalApiUrl(EnvironmentKind.Staging).toString(), expectedUrl);
 });
 
 test('API URL should be valid for production environment', async t => {
-  t.is(SdkEnvironment.getOneSignalApiUrl(EnvironmentKind.Production).toString(), 'https://onesignal.com/api/v1');
+  t.is(SdkEnvironment.getOneSignalApiUrl(EnvironmentKind.Production).toString(), 'https://api.onesignal.com/');
+  t.is(
+    SdkEnvironment.getOneSignalApiUrl(EnvironmentKind.Production, undefined, true).toString(),
+    'https://onesignal.com/api/v1/'
+  );
 });
 
 function mockParentFrame(https: boolean): sinon.SinonStub {

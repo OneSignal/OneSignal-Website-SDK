@@ -30,8 +30,8 @@ export class NockOneSignalHelper {
   static nockNotificationPut(notificationId?: string): NockScopeWithResultPromise {
     return NockHelper.nockBase({
       method: "put",
-      baseUrl: "https://onesignal.com",
-      path: `/api/v1/notifications/${notificationId}`,
+      baseUrl: "https://api.onesignal.com",
+      path: `/notifications/${notificationId}`,
       reply: {
         status: 200,
         body: { success: true }
@@ -42,8 +42,8 @@ export class NockOneSignalHelper {
   static nockNotificationConfirmedDelivery(notificationId?: string): NockScopeWithResultPromise {
     return NockHelper.nockBase({
       method: "put",
-      baseUrl: "https://onesignal.com",
-      path: `/api/v1/notifications/${notificationId}/report_received`,
+      baseUrl: "https://api.onesignal.com",
+      path: `/notifications/${notificationId}/report_received`,
       reply: {
         status: 200,
         body: { success: true }
@@ -59,8 +59,8 @@ export class NockOneSignalHelper {
   static nockPlayerPost(): NockScopeWithResultPromisePlayerPost {
     return NockHelper.nockBase({
       method: "post",
-      baseUrl: "https://onesignal.com",
-      path: "/api/v1/players",
+      baseUrl: "https://api.onesignal.com",
+      path: "/players",
       reply: {
         status: 200,
         body: { success : true, id: Random.getRandomUuid() }
@@ -76,8 +76,8 @@ export class NockOneSignalHelper {
   static nockPlayerPut(id: string): NockScopeWithResultPromise {
     return NockHelper.nockBase({
       method: "put",
-      baseUrl: "https://onesignal.com",
-      path: `/api/v1/players/${id}`,
+      baseUrl: "https://api.onesignal.com",
+      path: `/players/${id}`,
       reply: {
         status: 200,
         body: { success : true }
@@ -95,8 +95,8 @@ export class NockOneSignalHelper {
   static nockPlayerOnSession(id: string, returnId?: string): NockScopeWithResultPromise {
     return NockHelper.nockBase({
       method: "post",
-      baseUrl: "https://onesignal.com",
-      path: `/api/v1/players/${id}/on_session`,
+      baseUrl: "https://api.onesignal.com",
+      path: `/players/${id}/on_session`,
       reply: {
         status: 200,
         body: { success : true, id: returnId }
@@ -113,8 +113,8 @@ export class NockOneSignalHelper {
   static nockPlayerOnFocus(id: string): NockScopeWithResultPromise {
     return NockHelper.nockBase({
       method: "post",
-      baseUrl: "https://onesignal.com",
-      path: `/api/v1/players/${id}/on_focus`,
+      baseUrl: "https://api.onesignal.com",
+      path: `/players/${id}/on_focus`,
       reply: {
         status: 200,
         body: { success : true }

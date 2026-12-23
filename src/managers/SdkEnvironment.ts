@@ -260,21 +260,28 @@ export default class SdkEnvironment {
 
   /**
    * Returns the URL object representing the components of OneSignal's API
-   * endpoint.
+   * endpoint. The URL ends with a slash.
+   *
+   * @param legacy Use onesignal.com in production. The Safari push package has that host in
+   * its webServiceURL, and webPushModal is a page, not an API endpoint.
    */
-  public static getOneSignalApiUrl(buildEnv: EnvironmentKind = SdkEnvironment.getApiEnv(), action?: string): URL {
+  public static getOneSignalApiUrl(
+    buildEnv: EnvironmentKind = SdkEnvironment.getApiEnv(),
+    action?: string,
+    legacy = false
+  ): URL {
     const apiOrigin = (typeof __API_ORIGIN__ !== "undefined") ? __API_ORIGIN__ || "localhost" : "localhost";
 
     switch (buildEnv) {
       case EnvironmentKind.Development:
         if (SdkEnvironment.isTurbineEndpoint(action)) {
-          return new URL(`https://${apiOrigin}:${TURBINE_API_URL_PORT}/api/v1`);
+          return new URL(`https://${apiOrigin}:${TURBINE_API_URL_PORT}/api/v1/`);
         }
-        return new URL(`https://${apiOrigin}:${API_URL_PORT}/api/v1`);
+        return new URL(`https://${apiOrigin}:${API_URL_PORT}/api/v1/`);
       case EnvironmentKind.Staging:
-        return new URL(`https://${apiOrigin}/api/v1`);
+        return new URL(`https://${apiOrigin}/api/v1/`);
       case EnvironmentKind.Production:
-        return new URL('https://onesignal.com/api/v1');
+        return new URL(legacy ? 'https://onesignal.com/api/v1/' : 'https://api.onesignal.com/');
       default:
         throw new InvalidArgumentError('buildEnv', InvalidArgumentReason.EnumOutOfRange);
     }

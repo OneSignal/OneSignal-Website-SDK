@@ -62,8 +62,8 @@ async function expectEmailLogoutRequest(
   identifierAuthHash: string,
   newUpdatedPlayerId: string
 ) {
-  nock('https://onesignal.com')
-    .post(`/api/v1/players/${pushDevicePlayerId ? pushDevicePlayerId : 'fake'}/email_logout`)
+  nock('https://api.onesignal.com')
+    .post(`/players/${pushDevicePlayerId ? pushDevicePlayerId : 'fake'}/email_logout`)
     .reply(200, (_uri: string, requestBody: any) => {
       t.deepEqual(
         requestBody,

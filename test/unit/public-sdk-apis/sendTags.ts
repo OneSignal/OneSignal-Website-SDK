@@ -71,8 +71,8 @@ async function expectPushRecordTagUpdateRequest(
   pushDevicePlayerId: string,
   identifierAuthHash: string | undefined,
 ) {
-  nock('https://onesignal.com')
-    .put(`/api/v1/players/${pushDevicePlayerId}`)
+  nock('https://api.onesignal.com')
+    .put(`/players/${pushDevicePlayerId}`)
     .reply(200, (_uri: string, requestBody: any) => {
       t.deepEqual(
         requestBody,
