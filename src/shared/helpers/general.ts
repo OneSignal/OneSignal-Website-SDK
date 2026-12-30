@@ -22,6 +22,15 @@ export function redactJwt<T>(value: T): T {
   return value;
 }
 
+/**
+ * The last 8 characters of a JWT, for log lines. They show which token the app
+ * passed, as the Android SDK does, and are too few to use it. Takes any value
+ * because the public methods log a call before they check its arguments.
+ */
+export function jwtSuffix(jwt: unknown): string | undefined {
+  return typeof jwt === 'string' ? `...${jwt.slice(-8)}` : undefined;
+}
+
 export const getBrowserLanguage = () => {
   const languageTag = (navigator.language || 'en').toLowerCase();
   const languageSubtags = languageTag.replace(/-[a-z0-9]-.*/, '').split('-');
