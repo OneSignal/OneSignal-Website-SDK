@@ -21,6 +21,7 @@ export default class MockNotification implements Notification {
   onshow: ((this: Notification, ev: Event) => any) | null;
   readonly tag: string;
   readonly title: string;
+  static readonly maxActions = 2;
   static permission: NotificationPermission = 'default';
 
   constructor(title: string, options?: NotificationOptions) {
