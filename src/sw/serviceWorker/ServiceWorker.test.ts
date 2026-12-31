@@ -25,6 +25,7 @@ import {
 } from 'src/shared/database/notifications';
 import { getSubscription } from 'src/shared/database/subscription';
 import { FeatureFlag } from 'src/shared/features/featureFlags';
+import { delay } from 'src/shared/helpers/general';
 import { upsertSession } from 'src/shared/helpers/service-worker';
 import Log from 'src/shared/libraries/Log';
 import { WorkerMessengerCommand } from 'src/shared/libraries/workerMessenger/constants';
@@ -288,6 +289,7 @@ describe('ServiceWorker', () => {
           player_id: pushSubscriptionId,
         },
       );
+      expect(delay).not.toHaveBeenCalled();
     });
 
     describe('foregroundWillDisplay preventDefault', () => {

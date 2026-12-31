@@ -62,7 +62,6 @@ import type {
 
 declare const self: ServiceWorkerGlobalScope & OSServiceWorkerFields;
 
-const MAX_CONFIRMED_DELIVERY_DELAY = 25;
 // How long to wait for a visible page to answer the NotificationWillDisplay broadcast.
 // A visible page that does not run the SDK never answers.
 export const NOTIFICATION_WILL_DISPLAY_TIMEOUT_MS = 2_000;
@@ -380,7 +379,6 @@ async function sendConfirmedDelivery(notification: IOSNotification): Promise<voi
 
   Log._debug('sendConfirmedDelivery:', notification);
 
-  await delay(Math.floor(Math.random() * MAX_CONFIRMED_DELIVERY_DELAY * 1_000));
   await OneSignalApiBase.put(
     ['notifications', notification.notificationId, 'report_received'],
     postData,
