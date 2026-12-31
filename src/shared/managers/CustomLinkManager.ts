@@ -1,4 +1,5 @@
 import { ResourceLoadState } from '../../page/services/DynamicResourceLoader';
+import { needsNewSafariLegacyGrant } from '../environment/detect';
 import { addCssClass } from '../helpers/dom';
 import Log from '../libraries/Log';
 import type { AppUserConfigCustomLinkOptions } from '../prompts/types';
@@ -23,7 +24,7 @@ export class CustomLinkManager {
     Log._info('Initializing customlink');
     const isPushEnabled =
       await OneSignal._context._subscriptionManager._isPushNotificationsEnabled();
-    if (!this._config?.unsubscribeEnabled && isPushEnabled) {
+    if ((!this._config?.unsubscribeEnabled && isPushEnabled) || needsNewSafariLegacyGrant()) {
       this._hideCustomLinkContainers();
       return;
     }

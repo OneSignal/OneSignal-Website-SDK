@@ -57,6 +57,8 @@ export const SdkAlreadyInitializedError = new Error('SDK already initialized');
 
 export const MissingSafariWebIdError = new Error('Safari web platform must be enabled');
 
+export const PushNotSupportedError = new Error('This browser does not support web push');
+
 export const ExistingChannelError = (type: DelayedPromptTypeValue) =>
   new Error(`Channel '${type}' already exists`);
 
